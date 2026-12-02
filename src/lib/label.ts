@@ -89,7 +89,7 @@ export const DEFAULT_FORMATS: LabelFormat[] = [
     media: "gap",
     barcode: true,
     offsetX: 0,
-    offsetY: 0,
+    offsetY: 40, // 5 mm tiefer: Klebeetiketten-Rollen beginnen beim GK420d oft etwas über der Kante
     darkness: null,
     showDate: true,
     shopName: null,
@@ -284,7 +284,9 @@ function zplBarcode(b: BarcodeEl) {
 /** Ein Etikett als ZPL. copies = Anzahl gleicher Etiketten. */
 export function buildZpl(d: LabelData, f: LabelFormat, copies = 1): string {
   const { W, H, els } = layoutLabel(d, f);
-  const lines: string[] = ["^XA", "^CI28", `^PW${W}`, `^LL${H}`, `^LH${Math.round(f.offsetX)},${Math.round(f.offsetY)}`];
+  const oy = Math.round(f.offsetY);
+  // Bei Versatz nach unten die Etikettenlänge mitverlängern, sonst schneidet der Drucker die unterste Zeile ab
+  const lines: string[] = ["^XA", "^CI28", `^PW${W}`, `^LL${H + Math.max(0, oy)}`, `^LH${Math.round(f.offsetX)},${oy}`];
   lines.push(f.printer === "gk420t" ? "^MTT" : "^MTD"); // Thermotransfer bzw. Thermodirekt
   lines.push(f.media === "continuous" ? "^MNN" : f.media === "mark" ? "^MNM" : "^MNY");
   if (f.darkness !== null && f.darkness !== undefined) lines.push(`~SD${String(clamp(Math.round(f.darkness), 0, 30)).padStart(2, "0")}`);
