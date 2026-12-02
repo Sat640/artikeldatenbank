@@ -7,6 +7,9 @@ import "server-only";
  * Optional: Websuche nach Produktbildern über die Brave Search API (BRAVE_SEARCH_API_KEY).
  */
 
+import { norm, quantityKey, type WebImage } from "./imagescore";
+export { scoreWebImage, type WebImage } from "./imagescore";
+
 const UA = "Artikeldatenbank/1.0 (Warenwirtschaft)";
 
 export const OFF_SOURCES = [
@@ -152,45 +155,70 @@ export async function offSearch(query: string): Promise<ProductHit[]> {
   return [...food, ...beauty];
 }
 
-/** Optionale Bilder-Websuche (nur wenn BRAVE_SEARCH_API_KEY gesetzt ist). */
-export async function webImageSearch(query: string): Promise<ImageCandidate[]> {
+export function webSearchProvider(): "Google" | "Brave" | null {
+  if (process.env.SERPER_API_KEY) return "Google";
+  if (process.env.BRAVE_SEARCH_API_KEY) return "Brave";
+  return null;
+}
+
+/** Google-Bildersuche über serper.dev (SERPER_API_KEY). */
+async function serperImages(query: string): Promise<WebImage[]> {
+  const key = process.env.SERPER_API_KEY;
+  if (!key) return [];
+  const j = await getJson<{
+    images?: { title?: string; imageUrl?: string; imageWidth?: number; imageHeight?: number; thumbnailUrl?: string; domain?: string; link?: string; position?: number }[];
+  }>("https://google.serper.dev/images", {
+    method: "POST",
+    headers: { "X-API-KEY": key, "Content-Type": "application/json" },
+    body: JSON.stringify({ q: query, gl: "de", hl: "de", num: 20 }),
+  });
+  return (j?.images ?? [])
+    .filter((r) => r.imageUrl?.startsWith("https://"))
+    .map((r, i) => ({
+      url: r.imageUrl!,
+      thumb: r.thumbnailUrl || r.imageUrl!,
+      title: r.title ?? "",
+      domain: r.domain ?? "",
+      pageUrl: r.link ?? "",
+      width: r.imageWidth ?? null,
+      height: r.imageHeight ?? null,
+      position: r.position ?? i + 1,
+      provider: "Google",
+    }));
+}
+
+/** Brave-Bildersuche (BRAVE_SEARCH_API_KEY). */
+async function braveImages(query: string): Promise<WebImage[]> {
   const key = process.env.BRAVE_SEARCH_API_KEY;
   if (!key) return [];
-  const j = await getJson<{ results?: { title?: string; source?: string; properties?: { url?: string }; thumbnail?: { src?: string } }[] }>(
-    `https://api.search.brave.com/res/v1/images/search?q=${encodeURIComponent(query)}&count=12&country=de&search_lang=de&safesearch=strict`,
-    { headers: { "X-Subscription-Token": key } },
-  );
+  const j = await getJson<{
+    results?: { title?: string; source?: string; url?: string; properties?: { url?: string; width?: number; height?: number }; thumbnail?: { src?: string } }[];
+  }>(`https://api.search.brave.com/res/v1/images/search?q=${encodeURIComponent(query)}&count=20&country=de&search_lang=de&safesearch=strict`, {
+    headers: { "X-Subscription-Token": key },
+  });
   return (j?.results ?? [])
     .filter((r) => r.properties?.url?.startsWith("https://"))
     .map((r, i) => ({
       url: r.properties!.url!,
       thumb: r.thumbnail?.src ?? r.properties!.url!,
-      source: `Websuche (${r.source ?? "Brave"})`,
       title: r.title ?? "",
-      score: 40 - i,
+      domain: r.source ?? "",
+      pageUrl: r.url ?? "",
+      width: r.properties?.width ?? null,
+      height: r.properties?.height ?? null,
+      position: i + 1,
+      provider: "Brave",
     }));
 }
 
-// ---------- Bewertung, wie gut ein Treffer zur Eingabe passt ----------
-
-function norm(s: string | null | undefined) {
-  return (s ?? "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+/** Websuche nach Produktbildern – Google (Serper) bevorzugt, sonst Brave, sonst nichts. */
+export async function webImageSearch(query: string): Promise<WebImage[]> {
+  if (process.env.SERPER_API_KEY) return serperImages(query);
+  if (process.env.BRAVE_SEARCH_API_KEY) return braveImages(query);
+  return [];
 }
 
-function quantityKey(s: string | null | undefined) {
-  const m = /(\d+(?:[.,]\d+)?)\s*(kg|g|ml|cl|l)\b/i.exec(s ?? "");
-  if (!m) return null;
-  let n = Number(m[1].replace(",", "."));
-  const u = m[2].toLowerCase();
-  if (u === "kg" || u === "l") n *= 1000;
-  if (u === "cl") n *= 10;
-  return Math.round(n);
-}
+// ---------- Bewertung von Datenbank-Treffern ----------
 
 export function scoreHit(hit: ProductHit, want: { name: string; brand: string; quantity: string }) {
   let score = 0;

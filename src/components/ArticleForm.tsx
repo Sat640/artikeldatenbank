@@ -80,10 +80,17 @@ export default function ArticleForm({
   const [imageInfo, setImageInfo] = useState<PreparedImage | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [activeCandidate, setActiveCandidate] = useState<string | null>(null);
+  const activeCandidateRef = useRef<string | null>(null);
+  useEffect(() => {
+    activeCandidateRef.current = activeCandidate;
+  }, [activeCandidate]);
   const [imgBusy, setImgBusy] = useState(false);
   const [imgMsg, setImgMsg] = useState<Msg>(null);
   const [removeBg, setRemoveBg] = useState(true);
   const userTouchedImage = useRef(false);
+  /** Bild wurde automatisch gewählt (darf bei genaueren Angaben noch ersetzt werden) */
+  const autoPicked = useRef(false);
+  const [webSearch, setWebSearch] = useState<string | null | undefined>(undefined);
   const lastSearchKey = useRef<string>("");
   const didAutoLookup = useRef(false);
   const hasImage = !!(imageData || v.imageUrl);
@@ -108,12 +115,13 @@ export default function ArticleForm({
   };
 
   const applyCandidate = useCallback(
-    async (c: Candidate, quiet = false): Promise<boolean> => {
+    async (c: Candidate, quiet = false, auto = false): Promise<boolean> => {
       setImgBusy(true);
-      setActiveCandidate(c.url);
       try {
         const p = await prepareImageFromUrl(c.url, { removeBg });
         applyPrepared(p, c.source);
+        setActiveCandidate(c.url);
+        autoPicked.current = auto;
         return true;
       } catch {
         if (!quiet) setImgMsg({ type: "error", text: "Dieses Bild konnte nicht geladen werden. Bitte ein anderes wählen." });
@@ -134,20 +142,27 @@ export default function ArticleForm({
       setImgMsg({ type: "info", text: q.name ? `Suche Produktbild für „${[q.brand, q.name, q.menge].filter(Boolean).join(" ")}“ …` : "Suche Produktbild zur EAN …" });
       try {
         const res = await fetch(`/api/bildsuche?${params}`);
-        const data = (await res.json()) as { candidates?: Candidate[] };
+        const data = (await res.json()) as { candidates?: Candidate[]; webSearch?: string | null };
         const list = data.candidates ?? [];
+        setWebSearch(data.webSearch ?? null);
         setCandidates(list);
         if (!list.length) {
+          const hint = data.webSearch ? "" : " Hinweis: Die Websuche (Google) ist noch nicht eingerichtet, siehe Einstellungen.";
           setImgMsg({
             type: "info",
-            text: q.name
+            text: (q.name
               ? "Kein passendes Produktbild gefunden. Du kannst ein eigenes Foto hochladen."
-              : "Zur EAN wurde kein Bild gefunden. Sobald Name und Marke eingetragen sind, wird danach gesucht.",
+              : "Zur EAN wurde kein Bild gefunden. Sobald Name und Marke eingetragen sind, wird danach gesucht.") + hint,
           });
           return;
         }
         if (auto && !userTouchedImage.current) {
-          for (const c of list.slice(0, 4)) if (await applyCandidate(c, true)) return;
+          // bestes Bild ist schon gesetzt → nichts tun
+          if (list[0].url === activeCandidateRef.current) {
+            setImgMsg({ type: "ok", text: `Bild passt zu den Angaben (${list[0].source}). ${list.length - 1} weitere Vorschläge unten.` });
+            return;
+          }
+          for (const c of list.slice(0, 5)) if (await applyCandidate(c, true, true)) return;
           setImgMsg({ type: "error", text: "Gefundene Bilder ließen sich nicht laden. Bitte eins aus den Vorschlägen wählen." });
         } else {
           setImgMsg({ type: "info", text: `${list.length} Vorschläge gefunden. Zum Übernehmen ein Bild anklicken.` });
@@ -165,7 +180,7 @@ export default function ArticleForm({
 
   // Ohne Bild: warten, bis Name und Marke (gern auch Menge) da sind, dann automatisch suchen
   useEffect(() => {
-    if (hasImage || userTouchedImage.current || lookingUp) return;
+    if ((hasImage && !autoPicked.current) || userTouchedImage.current || lookingUp) return;
     const name = v.name.trim();
     const brand = v.brand.trim();
     if (name.length < 3 || brand.length < 2) return;
@@ -374,6 +389,8 @@ export default function ArticleForm({
                     const file = e.target.files?.[0];
                     if (!file) return;
                     userTouchedImage.current = true;
+                    autoPicked.current = false;
+                    setActiveCandidate(null);
                     setImgBusy(true);
                     try {
                       applyPrepared(await prepareImageBlob(file, { removeBg }), "eigenes Foto");
@@ -399,6 +416,8 @@ export default function ArticleForm({
                   className="btn btn-sm btn-ghost text-red-600"
                   onClick={() => {
                     userTouchedImage.current = true;
+                    autoPicked.current = false;
+                    setActiveCandidate(null);
                     setImageData("");
                     setImageInfo(null);
                     set("imageUrl", "");
@@ -422,12 +441,15 @@ export default function ArticleForm({
             {imgMsg && <p className={msgClass(imgMsg.type)}>{imgMsg.text}</p>}
             {candidates.length > 0 && (
               <div>
-                <div className="mb-1 text-xs font-semibold tracking-wide text-gray-600 uppercase">Bildvorschläge</div>
+                <div className="mb-1 flex items-baseline justify-between gap-2">
+                  <span className="text-xs font-semibold tracking-wide text-gray-600 uppercase">Bildvorschläge, bester Treffer zuerst</span>
+                  {webSearch === null && <span className="text-xs text-gray-500">Websuche nicht eingerichtet</span>}
+                </div>
                 <div className="flex gap-2 overflow-x-auto pb-1">
                   {candidates.map((c) => (
                     <button
                       type="button"
-                      key={c.url}
+                      key={c.url + c.source}
                       onClick={() => {
                         userTouchedImage.current = true;
                         applyCandidate(c);

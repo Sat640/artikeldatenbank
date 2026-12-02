@@ -19,8 +19,9 @@ Artikelverwaltung für den Laden mit **EAN-Scan**, **Preis- und Margenkalkulatio
   - Beispiel: 1,00 € + 60 % = 1,60 € netto, + 7 % MwSt = 1,71 € brutto.
   - Der VK wird automatisch eingetragen und kann danach beliebig gerundet werden. Die tatsächliche Marge nach dem Runden wird angezeigt.
 - **Automatische Produktbilder:**
-  - Zuerst wird per EAN gesucht (Open Food/Beauty/Products Facts, UPCitemdb).
-  - Findet sich nichts, startet die Suche automatisch, sobald Name und Marke (gern auch die Menge) eingetragen sind.
+  - Zuerst wird per EAN gesucht: in Open Food/Beauty/Products Facts und UPCitemdb sowie (mit `SERPER_API_KEY`) in der Google-Bildersuche.
+  - Alle Treffer werden nach Passgenauigkeit sortiert (EAN, Marke, Name, Menge, Bildgröße).
+  - Sobald Name, Marke und Menge eingetragen sind, wird erneut gesucht. Ein automatisch gewähltes Bild wird dann durch den passenderen Treffer ersetzt. Selbst gewählte Bilder bleiben unangetastet.
   - Bilder werden im Browser aufbereitet: einfarbiger Hintergrund wird entfernt (transparent), das Produkt zugeschnitten und quadratisch in 400–1000 px als WebP gespeichert.
   - Weitere Vorschläge sind anklickbar. Eigene Fotos werden genauso aufbereitet.
 - **Grundpreis** nach Preisangabenverordnung, automatisch je 1 kg / 1 l (z. B. 500 ml für 1,00 € ergibt 1 l = 2,00 €).
@@ -47,7 +48,8 @@ Next.js 15 (React 19) · TypeScript · Tailwind CSS · PostgreSQL (Drizzle ORM).
    - Dann mit dem Projekt verbinden und dabei **Production und Preview** anhaken. Vercel setzt `DATABASE_URL` automatisch.
 4. **Settings → Environment Variables** öffnen und hinzufügen:
    - `SETUP_SECRET` mit einem langen, zufälligen Code (z. B. aus einem Passwort-Generator). Den brauchst du gleich einmal.
-   - Optional: `BRAVE_SEARCH_API_KEY` mit einem Schlüssel der Brave Search API (https://brave.com/search/api/). Damit sucht die Bildsuche zusätzlich im Web nach Produktfotos, was vor allem bei Kosmetik und Markenartikeln hilft, die nicht in den freien Datenbanken sind.
+   - Empfohlen: `SERPER_API_KEY` für die **Google-Bildersuche** (Konto auf https://serper.dev, 2.500 Suchen gratis, keine Kreditkarte). Ohne diesen Schlüssel findet die Bildsuche nur Produkte aus den freien Produktdatenbanken.
+     Alternativ geht auch `BRAVE_SEARCH_API_KEY` (Brave Search API).
 5. **Deployments → ⋯ → Redeploy** ausführen. Wichtig: Neue Umgebungsvariablen gelten erst nach einem neuen Deployment. Beim Build werden die Datenbanktabellen automatisch angelegt.
 6. Die Seite öffnen (`https://dein-projekt.vercel.app`). Du landest auf **Ersteinrichtung**: Dort den `SETUP_SECRET` eingeben und dein Admin-Konto anlegen.
    Danach ist die Einrichtungsseite gesperrt, solange es Benutzer gibt.
