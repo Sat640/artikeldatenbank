@@ -5,7 +5,7 @@ import BonPreview from "@/components/kasse/BonPreview";
 import ConfirmButton from "@/components/ConfirmButton";
 import { requireUser } from "@/lib/auth";
 import { parseZSummary } from "@/lib/kasse";
-import { printDocument, zReportHtml } from "@/lib/kassedruck";
+import { printDocument, zReportHtml, TESTKASSE_LAYOUTS } from "@/lib/kassedruck";
 import { getZReport } from "@/lib/kassequeries";
 import { getSettings } from "@/lib/settings";
 import { deleteZReport } from "../../actions";
@@ -35,7 +35,7 @@ export default async function ZDetailPage({
       </div>
       {sp.neu && <p className="alert-ok">Z-Bericht erstellt. Alle offenen Verkäufe sind damit abgeschlossen.</p>}
       {z ? (
-        <BonPreview doc={printDocument(`Z-Bericht ${report.id}`, zReportHtml(z, settings.shopName || "Singh's Mart"))} title={`Z-Bericht ${report.id}`} printLabel="Z-Bericht drucken">
+        <BonPreview doc={printDocument(`Z-Bericht ${report.id}`, zReportHtml(z, settings.shopName || "Singh's Mart", TESTKASSE_LAYOUTS.z))} title={`Z-Bericht ${report.id}`} printLabel="Z-Bericht drucken">
           {user.role === "admin" && (
             <form action={deleteZReport}>
               <input type="hidden" name="id" value={report.id} />

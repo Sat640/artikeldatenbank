@@ -21,7 +21,7 @@ import {
   type Receipt,
   type SaleLine,
 } from "@/lib/kasse";
-import { printDocument, receiptHtml } from "@/lib/kassedruck";
+import { printDocument, receiptHtml, TESTKASSE_LAYOUTS } from "@/lib/kassedruck";
 
 const CART_KEY = "testkasse-warenkorb";
 
@@ -187,7 +187,7 @@ export default function Kasse({ shopName }: { shopName: string }) {
   };
 
   const canPay = lines.length > 0 && !busy && (payment === "karte" || change !== null);
-  const receiptDoc = receipt ? printDocument(`Bon ${receipt.no}`, receiptHtml(receipt, shopName)) : "";
+  const receiptDoc = receipt ? printDocument(`Bon ${receipt.no}`, receiptHtml(receipt, shopName, TESTKASSE_LAYOUTS.bon)) : "";
 
   return (
     <div className="grid gap-4 lg:grid-cols-5">

@@ -114,7 +114,9 @@ Das Etikett wird in **ZPL** erzeugt (203 dpi, 640 × 272 Punkte) und kann auch a
 
 ### Windows-Programm (`kasse-app/`)
 
-Die Testkasse gibt es auch als eigenes Windows-Programm. Es arbeitet mit einer eigenen SQLite-Datenbank auf dem PC und läuft deshalb auch ohne Internet.
+Die Kasse gibt es auch als eigenes Windows-Programm. Es arbeitet mit einer eigenen SQLite-Datenbank auf dem PC und läuft deshalb auch ohne Internet.
+
+> **Noch ohne TSE:** Ab Version 0.4 zeigt das Windows-Programm keinen Testkassen-Hinweis mehr auf Bon, Z-Bericht und Bildschirm. Eine TSE ist aber noch nicht angebunden. Bis dahin sind die Bons keine gültigen Kassenbelege und das Programm darf nicht für echte Verkäufe genutzt werden. Die Kasse auf der Website bleibt als Testkasse gekennzeichnet.
 
 - **Startbildschirm** mit Logo und drei Kacheln:
   - **Kasse:** zum Verkaufen.
@@ -130,7 +132,7 @@ Die Testkasse gibt es auch als eigenes Windows-Programm. Es arbeitet mit einer e
   - `3` + **Menge**, dann Artikel: 3 Stück. Eine angetippte Zeile im Warenkorb bekommt mit Zahl + **Menge** die neue Menge.
   - `20` + **BAR**: 20 € gegeben, das Rückgeld wird angezeigt, Enter schließt ab.
 - **Einstellungen** bündeln alles Wichtige: Z-Bericht (X-Vorschau und Abschluss), Bonhistorie, Schnelltasten, Bon-Layout, Z-Bericht-Layout, Kassierer & Bon (inkl. automatischem Bondruck), Server und Datenbank.
-- **Bon-Layout und Z-Bericht-Layout:** Der Aufbau von Bon und Z-Bericht besteht aus Bausteinen von oben nach unten (z. B. Ladenname, Freitext für Adresse/Telefon, Artikel, Summe, Zahlung, MwSt-Tabelle, Trennlinien). Bausteine lassen sich verschieben, bearbeiten (Text, Überschrift, Ausrichtung, Größe, Fett), löschen und neu hinzufügen; rechts gibt es eine Live-Vorschau. Der Kasten „TESTKASSE – kein gültiger Beleg“ ist Pflicht und kann nur verschoben, nicht gelöscht werden.
+- **Bon-Layout und Z-Bericht-Layout:** Der Aufbau von Bon und Z-Bericht besteht aus Bausteinen von oben nach unten (z. B. Ladenname, Freitext für Adresse/Telefon, Artikel, Summe, Zahlung, MwSt-Tabelle, Trennlinien). Bausteine lassen sich verschieben, bearbeiten (Text, Überschrift, Ausrichtung, Größe, Fett), löschen und neu hinzufügen; rechts gibt es eine Live-Vorschau. Die Testkassen-Hinweise gibt es dort nur noch als optionale Bausteine.
 - Die Artikel (EAN, Name, Marke, VK brutto, MwSt, Pfand) werden von der Website geholt: beim Start, alle 5 Minuten und per „Jetzt synchronisieren“. Ohne Internet wird mit dem letzten Stand weitergearbeitet.
 - Verkäufe und Z-Berichte bleiben auf dem PC. Das Programm schreibt nichts in die Artikeldatenbank zurück.
 - Bons und Z-Berichte werden über den Windows-Druckdialog gedruckt (80 mm).
@@ -146,7 +148,7 @@ Der Installer wird bei jeder Änderung an `kasse-app/` neu gebaut. Über **Actio
 
 **Neue Version installieren (Update):** Das Programm aktualisiert sich nicht selbst.
 
-1. Wie oben den Installer aus dem **neuesten** Lauf herunterladen. Das ist der oberste Eintrag in der Liste; der Dateiname enthält die Versionsnummer, z. B. `Testkasse_0.3.0_x64-setup.exe`.
+1. Wie oben den Installer aus dem **neuesten** Lauf herunterladen. Das ist der oberste Eintrag in der Liste; der Dateiname enthält die Versionsnummer, z. B. `Testkasse_0.4.0_x64-setup.exe`.
 2. Die Testkasse schließen und den neuen Installer starten. Er ersetzt die alte Version. Vorher deinstallieren ist nicht nötig.
 3. Verkäufe, Z-Berichte, Schnelltasten und Einstellungen bleiben erhalten, weil sie getrennt vom Programm gespeichert sind.
 4. Die installierte Version steht unten auf dem Startbildschirm („Testkasse Version …“).

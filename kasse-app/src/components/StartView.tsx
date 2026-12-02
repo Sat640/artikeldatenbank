@@ -47,7 +47,7 @@ export default function StartView({
           <button type="button" className="btn" onClick={() => onOpen("einstellungen")}>
             <Settings size={16} /> Einstellungen
           </button>
-          <span className="text-xs text-gray-400" data-testid="version">Testkasse Version {__APP_VERSION__}</span>
+          <span className="text-xs text-gray-400" data-testid="version">Version {__APP_VERSION__}</span>
         </div>
       </div>
     </div>

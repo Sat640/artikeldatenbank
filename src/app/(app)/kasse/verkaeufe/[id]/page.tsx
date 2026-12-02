@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import BonPreview from "@/components/kasse/BonPreview";
 import ConfirmButton from "@/components/ConfirmButton";
 import { requireUser } from "@/lib/auth";
-import { printDocument, receiptHtml } from "@/lib/kassedruck";
+import { printDocument, receiptHtml, TESTKASSE_LAYOUTS } from "@/lib/kassedruck";
 import { getReceipt } from "@/lib/kassequeries";
 import { getSettings } from "@/lib/settings";
 import { deleteSale } from "../../actions";
@@ -15,7 +15,7 @@ export default async function BonPage({ params }: { params: Promise<{ id: string
   if (!Number.isInteger(id) || id <= 0) notFound();
   const [receipt, settings] = await Promise.all([getReceipt(id), getSettings()]);
   if (!receipt) notFound();
-  const doc = printDocument(`Bon ${receipt.no}`, receiptHtml(receipt, settings.shopName || "Singh's Mart"));
+  const doc = printDocument(`Bon ${receipt.no}`, receiptHtml(receipt, settings.shopName || "Singh's Mart", TESTKASSE_LAYOUTS.bon));
 
   return (
     <div className="space-y-5">

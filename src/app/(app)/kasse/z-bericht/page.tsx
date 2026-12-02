@@ -4,7 +4,7 @@ import BonPreview from "@/components/kasse/BonPreview";
 import ZCreateButton from "@/components/kasse/ZCreateButton";
 import { requireUser } from "@/lib/auth";
 import { buildZSummary, fmtCents, parseZSummary } from "@/lib/kasse";
-import { fmtDateTimeDe, printDocument, zReportHtml } from "@/lib/kassedruck";
+import { fmtDateTimeDe, printDocument, zReportHtml, TESTKASSE_LAYOUTS } from "@/lib/kassedruck";
 import { listZReports, openPeriodStart, openSales } from "@/lib/kassequeries";
 import { getSettings } from "@/lib/settings";
 
@@ -14,7 +14,7 @@ export default async function ZBerichtPage({ searchParams }: { searchParams: Pro
   const [open, reports, settings] = await Promise.all([openSales(), listZReports(), getSettings()]);
   const now = new Date().toISOString();
   const x = buildZSummary(open, { zNo: null, createdAt: now, createdBy: user.displayName, periodFrom: await openPeriodStart(open), periodTo: now });
-  const doc = printDocument("X-Bericht", zReportHtml(x, settings.shopName || "Singh's Mart"));
+  const doc = printDocument("X-Bericht", zReportHtml(x, settings.shopName || "Singh's Mart", TESTKASSE_LAYOUTS.z));
 
   return (
     <div className="space-y-5">

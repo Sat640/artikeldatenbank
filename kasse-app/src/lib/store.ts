@@ -47,6 +47,7 @@ export type SettingKey =
   | "hotkeys"
   | "receiptLayout"
   | "zLayout"
+  | "layoutVersion"
   | "lastSync"
   | "lastSyncError";
 
@@ -60,6 +61,20 @@ export async function getSettings(): Promise<Settings> {
     .map((s) => s.trim())
     .filter(Boolean);
   if (!cashiers.length) cashiers.push("Kasse 1");
+
+  // Ab Version 0.4: Testkassen-Hinweise einmalig aus gespeicherten Layouts entfernen
+  let receiptLayout = parseLayout(m.get("receiptLayout"), "bon");
+  let zLayout = parseLayout(m.get("zLayout"), "z");
+  if (m.get("layoutVersion") !== "2") {
+    const strip = (l: LayoutBlock[]) => l.filter((b) => b.type !== "testHinweis" && b.type !== "fussHinweis");
+    receiptLayout = strip(receiptLayout);
+    zLayout = strip(zLayout);
+    await saveSettings({
+      layoutVersion: "2",
+      ...(m.has("receiptLayout") ? { receiptLayout: JSON.stringify(receiptLayout) } : {}),
+      ...(m.has("zLayout") ? { zLayout: JSON.stringify(zLayout) } : {}),
+    });
+  }
   const cashier = m.get("cashier") ?? "";
   return {
     url: m.get("url") ?? "",
@@ -69,8 +84,8 @@ export async function getSettings(): Promise<Settings> {
     shopName: m.get("shopNameOverride") || m.get("shopName") || DEFAULT_SHOP,
     shopNameOverride: m.get("shopNameOverride") ?? "",
     autoPrint: m.get("autoPrint") === "1",
-    receiptLayout: parseLayout(m.get("receiptLayout"), "bon"),
-    zLayout: parseLayout(m.get("zLayout"), "z"),
+    receiptLayout,
+    zLayout,
     lastSync: m.get("lastSync") ?? null,
     lastSyncError: m.get("lastSyncError") || null,
   };

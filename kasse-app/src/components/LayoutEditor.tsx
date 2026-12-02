@@ -189,7 +189,7 @@ export default function LayoutEditor({
                       {def.locked && <Lock size={13} className="text-gray-400" />}
                       {def.label}
                     </div>
-                    <div className="truncate text-xs text-gray-500">{def.locked ? "Pflicht – kann verschoben, aber nicht gelöscht werden" : preview}</div>
+                    <div className="truncate text-xs text-gray-500">{preview}</div>
                   </div>
                   <button type="button" className="btn btn-sm" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`${def.label} nach oben`}>
                     <ArrowUp size={14} />

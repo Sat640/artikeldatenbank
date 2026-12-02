@@ -109,13 +109,13 @@ type BlockDef = {
 };
 
 const COMMON: Record<string, BlockDef> = {
-  testHinweis: { label: "Testkassen-Hinweis", hint: "Pflicht: „TESTKASSE – kein gültiger Beleg“ im Kasten", locked: true },
+  testHinweis: { label: "Testkassen-Hinweis", hint: "Kasten „TESTKASSE – kein gültiger Beleg“ (optional)" },
   laden: { label: "Ladenname", hint: "Name des Ladens", style: true },
   text: { label: "Freitext", hint: "Eigener Text, z. B. Adresse, Telefon, Dank", textField: "text", defaultText: "Vielen Dank für Ihren Einkauf!", style: true },
   linie: { label: "Trennlinie (gestrichelt)", hint: "- - - - -" },
   linieFett: { label: "Trennlinie (durchgezogen)", hint: "———" },
   leer: { label: "Leerzeile", hint: "Abstand" },
-  fussHinweis: { label: "Hinweis unten", hint: "„TESTKASSE – kein gültiger Beleg“ und KassenSichV-Hinweis" },
+  fussHinweis: { label: "Testkassen-Hinweis unten", hint: "„TESTKASSE – kein gültiger Beleg“ und KassenSichV-Hinweis (optional)" },
 };
 
 export const BLOCK_DEFS: Record<LayoutKind, Record<string, BlockDef>> = {
@@ -146,7 +146,6 @@ const b = (type: string, extra: Partial<LayoutBlock> = {}): LayoutBlock => ({ id
 
 export const DEFAULT_LAYOUTS: Record<LayoutKind, LayoutBlock[]> = {
   bon: [
-    b("testHinweis"),
     b("laden", { align: "mitte", size: "gross", bold: true }),
     { ...b("linie"), id: "linie-1" },
     b("bonKopf"),
@@ -161,10 +160,8 @@ export const DEFAULT_LAYOUTS: Record<LayoutKind, LayoutBlock[]> = {
     b("mwst"),
     { ...b("linie"), id: "linie-5" },
     b("zHinweis"),
-    b("fussHinweis"),
   ],
   z: [
-    b("testHinweis"),
     b("laden", { align: "mitte", size: "gross", bold: true }),
     b("titel"),
     { ...b("linie"), id: "linie-1" },
@@ -181,18 +178,19 @@ export const DEFAULT_LAYOUTS: Record<LayoutKind, LayoutBlock[]> = {
     b("kassierer"),
     { ...b("linie"), id: "linie-6" },
     b("topArtikel"),
-    { ...b("linie"), id: "linie-7" },
-    b("fussHinweis"),
   ],
+};
+
+/** Layouts der Testkasse auf der Website: Standard plus Testkassen-Hinweise oben und unten */
+export const TESTKASSE_LAYOUTS: Record<LayoutKind, LayoutBlock[]> = {
+  bon: [b("testHinweis"), ...DEFAULT_LAYOUTS.bon, b("fussHinweis")],
+  z: [b("testHinweis"), ...DEFAULT_LAYOUTS.z, { ...b("linie"), id: "linie-7" }, b("fussHinweis")],
 };
 
 const ALIGNS: BlockAlign[] = ["links", "mitte", "rechts"];
 const SIZES: BlockSize[] = ["klein", "normal", "gross"];
 
-/**
- * Prüft ein gespeichertes Layout. Unbekannte Bausteine fallen weg, Texte werden gekürzt.
- * Der Testkassen-Hinweis ist Pflicht: Fehlt er, wird er oben wieder eingefügt.
- */
+/** Prüft ein gespeichertes Layout. Unbekannte Bausteine fallen weg, Texte werden gekürzt. */
 export function sanitizeLayout(raw: unknown, kind: LayoutKind): LayoutBlock[] {
   if (!Array.isArray(raw)) return DEFAULT_LAYOUTS[kind].map((x) => ({ ...x }));
   const defs = BLOCK_DEFS[kind];
@@ -210,12 +208,8 @@ export function sanitizeLayout(raw: unknown, kind: LayoutKind): LayoutBlock[] {
     if (x.align && ALIGNS.includes(x.align)) blk.align = x.align;
     if (x.size && SIZES.includes(x.size)) blk.size = x.size;
     if (typeof x.bold === "boolean") blk.bold = x.bold;
-    if (x.type === "testHinweis") {
-      if (out.some((o) => o.type === "testHinweis")) continue;
-      out.push({ id: blk.id, type: "testHinweis" });
-    } else out.push(blk);
+    out.push(blk);
   }
-  if (!out.some((o) => o.type === "testHinweis")) out.unshift(b("testHinweis"));
   return out;
 }
 
@@ -301,7 +295,7 @@ export function receiptHtml(r: Receipt, shopName: string, layout: LayoutBlock[] 
           row("Zahlart", PAYMENT_LABEL[r.payment]) +
           (r.payment === "bar"
             ? row("Bar gegeben", fmtCents(r.given)) + row("Rückgeld", fmtCents(r.change), "b")
-            : row("Karte", fmtCents(t.total)) + `<div class="muted">Kartenzahlung nur simuliert, kein Terminal</div>`)
+            : row("Karte", fmtCents(t.total)))
         );
       case "mwst":
         return vatTable(t.vat);
