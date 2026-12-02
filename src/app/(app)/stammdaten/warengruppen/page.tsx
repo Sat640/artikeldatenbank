@@ -1,3 +1,4 @@
+import { Trash2 } from "lucide-react";
 import { asc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { categories } from "@/db/schema";
@@ -22,7 +23,7 @@ export default async function WarengruppenPage() {
     <div className="space-y-5">
       <div>
         <h1 className="h1">Warengruppen</h1>
-        <p className="text-sm text-gray-500">Standard-MwSt und Ziel-Marge werden beim Anlegen eines Artikels automatisch vorgeschlagen.</p>
+        <p className="text-sm text-gray-500">Standard-MwSt und Marge (Aufschlag auf den EK) werden beim Anlegen eines Artikels automatisch übernommen.</p>
       </div>
       <div className="card"><CategoryForm /></div>
       <div className="card divide-y divide-gray-100 p-0 sm:p-0">
@@ -33,7 +34,7 @@ export default async function WarengruppenPage() {
             {user.role === "admin" && (
               <form action={deleteCategory}>
                 <input type="hidden" name="id" value={c.id} />
-                <ConfirmButton className="btn btn-sm btn-ghost text-red-600" message={`Warengruppe „${c.name}“ löschen? Artikel bleiben erhalten.`}>✕</ConfirmButton>
+                <ConfirmButton className="btn btn-sm btn-ghost text-red-600" message={`Warengruppe „${c.name}“ löschen? Artikel bleiben erhalten.`}><Trash2 size={14} /></ConfirmButton>
               </form>
             )}
           </div>

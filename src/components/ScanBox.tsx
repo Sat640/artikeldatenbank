@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import ScanInput from "./ScanInput";
 
-/** Scannen → vorhandenen Artikel öffnen oder neuen Artikel mit der EAN anlegen. */
+/** Scannen: vorhandenen Artikel öffnen oder neuen Artikel mit der EAN anlegen. */
 export default function ScanBox({ large = false, autoFocus = true }: { large?: boolean; autoFocus?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);

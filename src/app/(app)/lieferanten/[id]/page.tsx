@@ -1,3 +1,4 @@
+import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
@@ -15,7 +16,7 @@ export default async function LieferantPage({ params }: { params: Promise<{ id: 
   if (!s) notFound();
   return (
     <div className="max-w-2xl space-y-5">
-      <Link href="/lieferanten" className="text-sm text-gray-500 hover:underline">← Lieferanten</Link>
+      <Link href="/lieferanten" className="inline-flex items-center gap-1 text-sm text-gray-500 hover:underline"><ChevronLeft size={15} /> Lieferanten</Link>
       <div className="flex items-center justify-between">
         <h1 className="h1">{s.name}</h1>
         <Link href={`/artikel?lief=${s.id}`} className="btn">Artikel anzeigen</Link>

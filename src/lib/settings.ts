@@ -1,7 +1,6 @@
 import "server-only";
 import { db } from "@/db";
 import { settings } from "@/db/schema";
-import type { Rounding } from "./calc";
 
 export type AppSettings = {
   shopName: string;
@@ -11,7 +10,6 @@ export type AppSettings = {
   labelDarkness: number | null;
   labelShowDate: boolean;
   labelShowShop: boolean;
-  defaultRounding: Rounding;
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -22,7 +20,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   labelDarkness: null,
   labelShowDate: true,
   labelShowShop: false,
-  defaultRounding: "x9",
 };
 
 export async function getSettings(): Promise<AppSettings> {
@@ -42,7 +39,6 @@ export async function getSettings(): Promise<AppSettings> {
     labelDarkness: dk && dk !== "" && Number.isFinite(Number(dk)) ? Number(dk) : null,
     labelShowDate: (map.get("labelShowDate") ?? "1") === "1",
     labelShowShop: (map.get("labelShowShop") ?? "0") === "1",
-    defaultRounding: (map.get("defaultRounding") as Rounding) ?? DEFAULT_SETTINGS.defaultRounding,
   };
 }
 

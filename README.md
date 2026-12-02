@@ -12,11 +12,17 @@ Artikelverwaltung für den Laden mit **EAN-Scan**, **Preis- und Margenkalkulatio
 - **EAN scannen** mit USB-/Bluetooth-Handscanner, Handy-/Tablet-Kamera oder per Hand.
   - Ein vorhandener Artikel öffnet sich sofort.
   - Für einen neuen Artikel werden Name, Marke, Inhalt und Bild aus **Open Food Facts** (Lebensmittel) bzw. **Open Beauty Facts** (Kosmetik) vorgeschlagen.
-- **Artikeldaten:** EAN, Name, Marke, Warengruppe, Lieferant, Inhalt/Einheit, MwSt (19 / 7 / 0 %), EK netto, VK brutto, Produktbild, Mindestbestand und MHD-Warnfrist.
-- **Kalkulation live:**
-  - VK netto, enthaltene MwSt, Rohertrag, Marge (Handelsspanne) und Aufschlag.
-  - VK automatisch aus Ziel-Marge oder Aufschlag berechnen, mit Preisrundung (,99 / ,49 / ,x9 / 5 Cent).
-  - Warengruppen können eine Standard-MwSt und Ziel-Marge vorgeben.
+- **Artikeldaten:** EAN, Name, Marke, Warengruppe, Lieferant, Inhalt/Einheit, MwSt (19 / 7 / 0 %), EK netto, Marge, VK brutto, Produktbild, Mindestbestand und MHD-Warnfrist.
+- **Warengruppe per Plus-Button:** Ein Fenster zeigt alle Warengruppen zum Suchen und Auswählen. Neue lassen sich dort direkt mit Standard-MwSt und -Marge anlegen.
+- **Kalkulation wie im Gewerbe:**
+  - Alle Einkaufspreise sind netto. EK netto + Marge (% auf den EK) = VK netto, + MwSt = VK brutto.
+  - Beispiel: 1,00 € + 60 % = 1,60 € netto, + 7 % MwSt = 1,71 € brutto.
+  - Der VK wird automatisch eingetragen und kann danach beliebig gerundet werden. Die tatsächliche Marge nach dem Runden wird angezeigt.
+- **Automatische Produktbilder:**
+  - Zuerst wird per EAN gesucht (Open Food/Beauty/Products Facts, UPCitemdb).
+  - Findet sich nichts, startet die Suche automatisch, sobald Name und Marke (gern auch die Menge) eingetragen sind.
+  - Bilder werden im Browser aufbereitet: einfarbiger Hintergrund wird entfernt (transparent), das Produkt zugeschnitten und quadratisch in 400–1000 px als WebP gespeichert.
+  - Weitere Vorschläge sind anklickbar. Eigene Fotos werden genauso aufbereitet.
 - **Grundpreis** nach Preisangabenverordnung, automatisch je 1 kg / 1 l (z. B. 500 ml für 1,00 € ergibt 1 l = 2,00 €).
 - **Chargen mit MHD:**
   - Pro Wareneingang Menge, MHD, Los-Nr., Lieferant und EK.
@@ -41,6 +47,7 @@ Next.js 15 (React 19) · TypeScript · Tailwind CSS · PostgreSQL (Drizzle ORM).
    - Dann mit dem Projekt verbinden und dabei **Production und Preview** anhaken. Vercel setzt `DATABASE_URL` automatisch.
 4. **Settings → Environment Variables** öffnen und hinzufügen:
    - `SETUP_SECRET` mit einem langen, zufälligen Code (z. B. aus einem Passwort-Generator). Den brauchst du gleich einmal.
+   - Optional: `BRAVE_SEARCH_API_KEY` mit einem Schlüssel der Brave Search API (https://brave.com/search/api/). Damit sucht die Bildsuche zusätzlich im Web nach Produktfotos, was vor allem bei Kosmetik und Markenartikeln hilft, die nicht in den freien Datenbanken sind.
 5. **Deployments → ⋯ → Redeploy** ausführen. Wichtig: Neue Umgebungsvariablen gelten erst nach einem neuen Deployment. Beim Build werden die Datenbanktabellen automatisch angelegt.
 6. Die Seite öffnen (`https://dein-projekt.vercel.app`). Du landest auf **Ersteinrichtung**: Dort den `SETUP_SECRET` eingeben und dein Admin-Konto anlegen.
    Danach ist die Einrichtungsseite gesperrt, solange es Benutzer gibt.
@@ -96,7 +103,9 @@ npm run db:generate  # nach Änderungen an src/db/schema.ts neue Migration erzeu
 | `src/db/schema.ts` | Datenbanktabellen |
 | `drizzle/` | SQL-Migrationen (werden beim Build automatisch eingespielt) |
 | `src/lib/auth.ts` | Login, Sessions, Rollen, Brute-Force-Schutz |
-| `src/lib/calc.ts` | Marge, Aufschlag, MwSt, Grundpreis, Preisrundung |
+| `src/lib/calc.ts` | Marge, MwSt, Grundpreis |
+| `src/lib/productsources.ts` | Produktdatenbanken und Bildsuche |
+| `src/lib/imageprep.ts` | Hintergrund entfernen, zuschneiden, quadratisch ausgeben |
 | `src/lib/label.ts` | Etikettenlayout 80 × 34 mm (ZPL + HTML-Vorschau) |
 | `src/lib/zebra.ts` | Druck über Zebra Browser Print |
 | `src/app/(app)/` | Alle Seiten hinter dem Login |

@@ -56,7 +56,7 @@ export default function LabelBatch({
       <div className="space-y-4">
         <div className="card">
           <h2 className="h2 mb-2">Artikel hinzufügen</h2>
-          <ScanInput onScan={addByEan} placeholder="EAN scannen → wird zur Liste hinzugefügt" />
+          <ScanInput onScan={addByEan} placeholder="EAN scannen, um Artikel zur Liste hinzuzufügen" />
           {msg && <p className="mt-2 text-sm text-red-600">{msg}</p>}
         </div>
 

@@ -1,23 +1,15 @@
 "use client";
 
-import { noReset } from "@/components/noReset";
-import { useActionState, useEffect, useMemo, useRef, useState } from "react";
+import { useActionState, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { ImageOff, Loader2, Package, Plus, RefreshCw, Save, Search, Upload } from "lucide-react";
+import { noReset } from "@/components/noReset";
 import { saveArticle, type FormState } from "@/app/(app)/artikel/actions";
-import {
-  basePrice,
-  priceInfo,
-  roundPrice,
-  ROUNDINGS,
-  saleFromMargin,
-  saleFromMarkup,
-  toNum,
-  UNITS,
-  VAT_RATES,
-  type Rounding,
-} from "@/lib/calc";
-import { fmtEur, fmtPct } from "@/lib/format";
+import { basePrice, priceInfo, saleFromMargin, toNum, UNITS, VAT_RATES } from "@/lib/calc";
+import { fmtEur, fmtNum, fmtPct } from "@/lib/format";
+import { prepareImageBlob, prepareImageFromUrl, type PreparedImage } from "@/lib/imageprep";
 import ScanInput from "./ScanInput";
+import CategoryPicker, { type CategoryOpt } from "./CategoryPicker";
 
 export type ArticleFormValues = {
   id?: number;
@@ -33,6 +25,7 @@ export type ArticleFormValues = {
   contentUnit: string;
   vatRate: string;
   purchasePriceNet: string;
+  marginPercent: string;
   salePriceGross: string;
   imageUrl: string;
   mhdWarnDays: string;
@@ -40,31 +33,22 @@ export type ArticleFormValues = {
   active: boolean;
 };
 
-type CategoryOpt = { name: string; defaultVatRate: number | null; defaultMarginPercent: string | null };
+type Candidate = { url: string; thumb: string; source: string; title: string };
+type Msg = { type: "ok" | "info" | "error"; text: string; existingId?: number } | null;
 
-const n2 = (n: number | null) => (n === null ? "" : n.toFixed(2).replace(".", ","));
+const money = (n: number) => n.toFixed(2).replace(".", ",");
+const pctStr = (s: string | null) => (s === null ? "" : String(Number(s)).replace(".", ","));
 
-async function resizeImage(file: File, max = 800): Promise<string> {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const i = new Image();
-      i.onload = () => resolve(i);
-      i.onerror = reject;
-      i.src = url;
-    });
-    const scale = Math.min(1, max / Math.max(img.width, img.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(img.width * scale);
-    canvas.height = Math.round(img.height * scale);
-    const ctx = canvas.getContext("2d")!;
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", 0.82);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+/** Neuen VK berechnen, sobald EK, Marge und MwSt bekannt sind. */
+function withSalePrice(v: ArticleFormValues): ArticleFormValues {
+  const ek = toNum(v.purchasePriceNet);
+  const m = toNum(v.marginPercent);
+  if (ek === null || m === null || m < 0) return v;
+  return { ...v, salePriceGross: money(saleFromMargin(ek, m, Number(v.vatRate)).saleGross) };
+}
+
+function msgClass(t: "ok" | "info" | "error") {
+  return t === "ok" ? "alert-ok" : t === "error" ? "alert-err" : "alert-info";
 }
 
 export default function ArticleForm({
@@ -72,33 +56,127 @@ export default function ArticleForm({
   brands,
   categories,
   suppliers,
-  defaultRounding,
   autoLookup = false,
 }: {
   initial: ArticleFormValues;
   brands: string[];
   categories: CategoryOpt[];
   suppliers: string[];
-  defaultRounding: Rounding;
   autoLookup?: boolean;
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveArticle, {});
   const [v, setV] = useState<ArticleFormValues>(initial);
   const set = <K extends keyof ArticleFormValues>(k: K, val: ArticleFormValues[K]) => setV((p) => ({ ...p, [k]: val }));
+  /** Preisfelder: VK wird automatisch neu berechnet */
+  const setPrice = (patch: Partial<ArticleFormValues>) => setV((p) => withSalePrice({ ...p, ...patch }));
 
-  const [imageData, setImageData] = useState<string>("");
-  const [lookupMsg, setLookupMsg] = useState<{ type: "ok" | "info" | "error"; text: string; existingId?: number } | null>(null);
+  const [cats, setCats] = useState<CategoryOpt[]>(categories);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [lookupMsg, setLookupMsg] = useState<Msg>(null);
   const [lookingUp, setLookingUp] = useState(false);
-  const [targetMargin, setTargetMargin] = useState("");
-  const [targetMarkup, setTargetMarkup] = useState("");
-  const [rounding, setRounding] = useState<Rounding>(defaultRounding);
+
+  // ---- Bild ----
+  const [imageData, setImageData] = useState("");
+  const [imageInfo, setImageInfo] = useState<PreparedImage | null>(null);
+  const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [activeCandidate, setActiveCandidate] = useState<string | null>(null);
+  const [imgBusy, setImgBusy] = useState(false);
+  const [imgMsg, setImgMsg] = useState<Msg>(null);
+  const [removeBg, setRemoveBg] = useState(true);
+  const userTouchedImage = useRef(false);
+  const lastSearchKey = useRef<string>("");
   const didAutoLookup = useRef(false);
+  const hasImage = !!(imageData || v.imageUrl);
 
   const vat = Number(v.vatRate);
   const ek = toNum(v.purchasePriceNet);
+  const margin = toNum(v.marginPercent);
   const vk = toNum(v.salePriceGross);
+  const calc = ek !== null && margin !== null && margin >= 0 ? saleFromMargin(ek, margin, vat) : null;
   const info = useMemo(() => priceInfo(ek, vk, vat), [ek, vk, vat]);
   const bp = basePrice(vk, toNum(v.contentAmount), v.contentUnit);
+  const rounded = calc && vk !== null && Math.abs(calc.saleGross - vk) >= 0.005;
+
+  const applyPrepared = (p: PreparedImage, source: string) => {
+    setImageData(p.dataUrl);
+    setImageInfo(p);
+    set("imageUrl", "");
+    setImgMsg({
+      type: "ok",
+      text: `Bild übernommen (${source}) · ${p.size} × ${p.size} px · ${p.transparent ? "Hintergrund entfernt" : "Hintergrund nicht einfarbig, Original beibehalten"}`,
+    });
+  };
+
+  const applyCandidate = useCallback(
+    async (c: Candidate, quiet = false): Promise<boolean> => {
+      setImgBusy(true);
+      setActiveCandidate(c.url);
+      try {
+        const p = await prepareImageFromUrl(c.url, { removeBg });
+        applyPrepared(p, c.source);
+        return true;
+      } catch {
+        if (!quiet) setImgMsg({ type: "error", text: "Dieses Bild konnte nicht geladen werden. Bitte ein anderes wählen." });
+        return false;
+      } finally {
+        setImgBusy(false);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [removeBg],
+  );
+
+  /** Bilder suchen; bei auto=true wird der beste Treffer direkt übernommen. */
+  const searchImages = useCallback(
+    async (q: { ean: string; name: string; brand: string; menge: string }, auto: boolean) => {
+      const params = new URLSearchParams(q);
+      setImgBusy(true);
+      setImgMsg({ type: "info", text: q.name ? `Suche Produktbild für „${[q.brand, q.name, q.menge].filter(Boolean).join(" ")}“ …` : "Suche Produktbild zur EAN …" });
+      try {
+        const res = await fetch(`/api/bildsuche?${params}`);
+        const data = (await res.json()) as { candidates?: Candidate[] };
+        const list = data.candidates ?? [];
+        setCandidates(list);
+        if (!list.length) {
+          setImgMsg({
+            type: "info",
+            text: q.name
+              ? "Kein passendes Produktbild gefunden. Du kannst ein eigenes Foto hochladen."
+              : "Zur EAN wurde kein Bild gefunden. Sobald Name und Marke eingetragen sind, wird danach gesucht.",
+          });
+          return;
+        }
+        if (auto && !userTouchedImage.current) {
+          for (const c of list.slice(0, 4)) if (await applyCandidate(c, true)) return;
+          setImgMsg({ type: "error", text: "Gefundene Bilder ließen sich nicht laden. Bitte eins aus den Vorschlägen wählen." });
+        } else {
+          setImgMsg({ type: "info", text: `${list.length} Vorschläge gefunden. Zum Übernehmen ein Bild anklicken.` });
+        }
+      } catch {
+        setImgMsg({ type: "error", text: "Bildsuche fehlgeschlagen." });
+      } finally {
+        setImgBusy(false);
+      }
+    },
+    [applyCandidate],
+  );
+
+  const mengeText = v.contentAmount && v.contentUnit ? `${v.contentAmount} ${UNITS.find((u) => u.value === v.contentUnit)?.label ?? v.contentUnit}` : "";
+
+  // Ohne Bild: warten, bis Name und Marke (gern auch Menge) da sind, dann automatisch suchen
+  useEffect(() => {
+    if (hasImage || userTouchedImage.current || lookingUp) return;
+    const name = v.name.trim();
+    const brand = v.brand.trim();
+    if (name.length < 3 || brand.length < 2) return;
+    const key = `${v.ean}|${name}|${brand}|${mengeText}`.toLowerCase();
+    if (key === lastSearchKey.current) return;
+    const t = setTimeout(() => {
+      lastSearchKey.current = key;
+      searchImages({ ean: v.ean.trim(), name, brand, menge: mengeText }, true);
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [v.name, v.brand, v.ean, mengeText, hasImage, lookingUp, searchImages]);
 
   const lookup = async (eanArg?: string) => {
     const ean = (eanArg ?? v.ean).trim();
@@ -110,23 +188,33 @@ export default function ArticleForm({
       const data = await res.json();
       if (data.existingId && data.existingId !== v.id) {
         setLookupMsg({ type: "error", text: "Diese EAN ist bereits angelegt.", existingId: data.existingId });
-      } else if (data.suggestion) {
-        const s = data.suggestion;
-        setV((p) => ({
-          ...p,
-          name: p.name || s.name || "",
-          brand: p.brand || s.brand || "",
-          contentAmount: p.contentAmount || (s.contentAmount != null ? String(s.contentAmount).replace(".", ",") : ""),
-          contentUnit: p.contentUnit || s.contentUnit || "",
-          imageUrl: p.imageUrl || imageData ? p.imageUrl : s.imageUrl || "",
-          vatRate: p.id ? p.vatRate : String(s.suggestedVat ?? p.vatRate),
-        }));
+        return;
+      }
+      const s = data.suggestion;
+      if (s) {
+        setV((p) =>
+          withSalePrice({
+            ...p,
+            name: p.name || s.name || "",
+            brand: p.brand || s.brand || "",
+            contentAmount: p.contentAmount || (s.contentAmount != null ? String(s.contentAmount).replace(".", ",") : ""),
+            contentUnit: p.contentUnit || s.contentUnit || "",
+            vatRate: p.id || p.category ? p.vatRate : String(s.suggestedVat ?? p.vatRate),
+          }),
+        );
         setLookupMsg({
           type: "ok",
-          text: `Daten von ${s.source} übernommen${s.quantityText ? ` (Menge: ${s.quantityText})` : ""}. Bitte prüfen – Preise musst du selbst eintragen.`,
+          text: `Daten von ${s.source} übernommen${s.quantityText ? ` (Menge: ${s.quantityText})` : ""}. Bitte prüfen, Preise trägst du selbst ein.`,
         });
       } else {
-        setLookupMsg({ type: "info", text: "Keine Produktdaten gefunden – bitte manuell eingeben." });
+        setLookupMsg({ type: "info", text: "Keine Produktdaten zur EAN gefunden. Bitte Name und Marke eingeben, das Bild wird dann automatisch gesucht." });
+      }
+      // Bild per EAN suchen (falls noch keins vorhanden)
+      if (!hasImage && !userTouchedImage.current && /^\d{8,14}$/.test(ean)) {
+        const name = (v.name || s?.name || "").trim();
+        const brand = (v.brand || s?.brand || "").trim();
+        lastSearchKey.current = `${ean}|${name}|${brand}|${mengeText}`.toLowerCase();
+        await searchImages({ ean, name, brand, menge: s?.quantityText ?? mengeText }, true);
       }
     } catch {
       setLookupMsg({ type: "error", text: "Abfrage fehlgeschlagen." });
@@ -143,23 +231,19 @@ export default function ArticleForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const onCategoryChange = (name: string) => {
-    set("category", name);
-    const c = categories.find((c) => c.name.toLowerCase() === name.trim().toLowerCase());
-    if (c?.defaultVatRate != null) set("vatRate", String(c.defaultVatRate));
-    if (c?.defaultMarginPercent && !targetMargin) setTargetMargin(c.defaultMarginPercent.replace(".", ","));
+  const selectCategory = (c: CategoryOpt) => {
+    setPickerOpen(false);
+    setPrice({
+      category: c.name,
+      ...(c.defaultVatRate != null ? { vatRate: String(c.defaultVatRate) } : {}),
+      ...(c.defaultMarginPercent && !v.marginPercent ? { marginPercent: pctStr(c.defaultMarginPercent) } : {}),
+    });
   };
 
-  const applyMargin = () => {
-    const m = toNum(targetMargin);
-    if (ek === null || m === null) return;
-    const s = saleFromMargin(ek, m, vat);
-    if (s !== null) set("salePriceGross", n2(roundPrice(s, rounding)));
-  };
-  const applyMarkup = () => {
-    const m = toNum(targetMarkup);
-    if (ek === null || m === null) return;
-    set("salePriceGross", n2(roundPrice(saleFromMarkup(ek, m, vat), rounding)));
+  const onCategoryTyped = (name: string) => {
+    const c = cats.find((c) => c.name.toLowerCase() === name.trim().toLowerCase());
+    if (c) selectCategory(c);
+    else set("category", name);
   };
 
   const shownImage = imageData || v.imageUrl;
@@ -190,11 +274,12 @@ export default function ArticleForm({
             inputMode="numeric"
           />
           <button type="button" className="btn" onClick={() => lookup()} disabled={lookingUp || !v.ean}>
-            {lookingUp ? "Suche …" : "🔎 Produktdaten abrufen"}
+            {lookingUp ? <Loader2 size={15} className="animate-spin" /> : <Search size={15} />}
+            Produktdaten abrufen
           </button>
         </div>
         <details className="text-sm">
-          <summary className="cursor-pointer text-gray-600">Mit Kamera / Scanner neu erfassen</summary>
+          <summary className="cursor-pointer text-gray-600">Mit Kamera oder Scanner neu erfassen</summary>
           <div className="mt-2">
             <ScanInput
               autoFocus={false}
@@ -206,26 +291,22 @@ export default function ArticleForm({
           </div>
         </details>
         {lookupMsg && (
-          <p
-            className={`rounded-lg px-3 py-2 text-sm ${
-              lookupMsg.type === "ok" ? "bg-green-50 text-green-800" : lookupMsg.type === "error" ? "bg-red-50 text-red-700" : "bg-gray-100 text-gray-700"
-            }`}
-          >
+          <p className={msgClass(lookupMsg.type)}>
             {lookupMsg.text}{" "}
             {lookupMsg.existingId && (
               <Link className="font-semibold underline" href={`/artikel/${lookupMsg.existingId}`}>
-                Zum Artikel →
+                Zum Artikel
               </Link>
             )}
           </p>
         )}
       </section>
 
-      {/* Stammdaten */}
+      {/* Stammdaten + Bild */}
       <section className="card">
         <h2 className="h2 mb-4">Artikel</h2>
-        <div className="grid gap-4 md:grid-cols-[1fr_180px]">
-          <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-6 md:grid-cols-[1fr_220px]">
+          <div className="grid content-start gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <label className="label">Bezeichnung *</label>
               <input name="name" className="input" value={v.name} onChange={(e) => set("name", e.target.value)} required maxLength={200} />
@@ -237,8 +318,13 @@ export default function ArticleForm({
             </div>
             <div>
               <label className="label">Warengruppe</label>
-              <input name="category" className="input" list="category-list" value={v.category} onChange={(e) => onCategoryChange(e.target.value)} />
-              <datalist id="category-list">{categories.map((c) => <option key={c.name} value={c.name} />)}</datalist>
+              <div className="flex gap-2">
+                <input name="category" className="input" list="category-list" value={v.category} onChange={(e) => onCategoryTyped(e.target.value)} />
+                <button type="button" className="btn shrink-0 px-2.5" onClick={() => setPickerOpen(true)} title="Alle Warengruppen anzeigen und hinzufügen">
+                  <Plus size={16} />
+                </button>
+              </div>
+              <datalist id="category-list">{cats.map((c) => <option key={c.name} value={c.name} />)}</datalist>
             </div>
             <div>
               <label className="label">Inhalt / Menge</label>
@@ -259,20 +345,26 @@ export default function ArticleForm({
               <textarea name="description" className="input" rows={2} value={v.description} onChange={(e) => set("description", e.target.value)} />
             </div>
           </div>
+
           {/* Bild */}
           <div>
             <label className="label">Produktbild</label>
-            <div className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-lg border border-dashed border-gray-300 bg-gray-50">
+            <div className="checker relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-md border border-gray-200">
               {shownImage ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={shownImage} alt="" className="h-full w-full object-contain" />
               ) : (
-                <span className="text-4xl text-gray-300">📦</span>
+                <Package size={44} strokeWidth={1.25} className="text-gray-300" />
+              )}
+              {imgBusy && (
+                <div className="absolute inset-0 flex items-center justify-center bg-white/70">
+                  <Loader2 size={28} className="animate-spin text-gray-500" />
+                </div>
               )}
             </div>
             <div className="mt-2 flex flex-wrap gap-1">
               <label className="btn btn-sm cursor-pointer">
-                📁 Bild wählen
+                <Upload size={13} /> Eigenes Foto
                 <input
                   type="file"
                   accept="image/*"
@@ -280,82 +372,169 @@ export default function ArticleForm({
                   className="hidden"
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
-                    if (file) setImageData(await resizeImage(file));
+                    if (!file) return;
+                    userTouchedImage.current = true;
+                    setImgBusy(true);
+                    try {
+                      applyPrepared(await prepareImageBlob(file, { removeBg }), "eigenes Foto");
+                    } catch {
+                      setImgMsg({ type: "error", text: "Foto konnte nicht verarbeitet werden." });
+                    } finally {
+                      setImgBusy(false);
+                    }
                   }}
                 />
               </label>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={imgBusy || (!v.ean && !v.name)}
+                onClick={() => searchImages({ ean: v.ean.trim(), name: v.name.trim(), brand: v.brand.trim(), menge: mengeText }, !hasImage)}
+              >
+                <RefreshCw size={13} /> Bild suchen
+              </button>
               {shownImage && (
-                <button type="button" className="btn btn-sm btn-ghost text-red-600" onClick={() => { setImageData(""); set("imageUrl", ""); }}>
-                  Entfernen
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost text-red-600"
+                  onClick={() => {
+                    userTouchedImage.current = true;
+                    setImageData("");
+                    setImageInfo(null);
+                    set("imageUrl", "");
+                    setImgMsg(null);
+                  }}
+                >
+                  <ImageOff size={13} /> Entfernen
                 </button>
               )}
             </div>
+            <label className="mt-2 flex items-center gap-2 text-xs text-gray-600">
+              <input type="checkbox" checked={removeBg} onChange={(e) => setRemoveBg(e.target.checked)} />
+              Hintergrund automatisch entfernen
+            </label>
+            {imageInfo && <p className="mt-1 text-xs text-gray-500">{Math.round(imageInfo.bytes / 1024)} KB · wird beim Speichern hochgeladen</p>}
           </div>
         </div>
+
+        {(imgMsg || candidates.length > 0) && (
+          <div className="mt-4 space-y-2 border-t border-gray-100 pt-4">
+            {imgMsg && <p className={msgClass(imgMsg.type)}>{imgMsg.text}</p>}
+            {candidates.length > 0 && (
+              <div>
+                <div className="mb-1 text-xs font-semibold tracking-wide text-gray-600 uppercase">Bildvorschläge</div>
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {candidates.map((c) => (
+                    <button
+                      type="button"
+                      key={c.url}
+                      onClick={() => {
+                        userTouchedImage.current = true;
+                        applyCandidate(c);
+                      }}
+                      title={`${c.title} (${c.source})`}
+                      className={`h-20 w-20 shrink-0 overflow-hidden rounded border bg-white p-1 ${activeCandidate === c.url ? "border-brand-600 ring-2 ring-brand-100" : "border-gray-200 hover:border-gray-400"}`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={c.thumb} alt="" className="h-full w-full object-contain" referrerPolicy="no-referrer" loading="lazy" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Preise */}
       <section className="card">
-        <h2 className="h2 mb-4">Preise & Kalkulation</h2>
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div>
-              <label className="label">EK netto (€)</label>
-              <input name="purchasePriceNet" className="input" value={v.purchasePriceNet} onChange={(e) => set("purchasePriceNet", e.target.value)} inputMode="decimal" placeholder="0,65" />
-            </div>
-            <div>
-              <label className="label">MwSt</label>
-              <select name="vatRate" className="input" value={v.vatRate} onChange={(e) => set("vatRate", e.target.value)}>
-                {VAT_RATES.map((r) => <option key={r} value={r}>{r} %</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="label">VK brutto (€)</label>
-              <input name="salePriceGross" className="input text-lg font-bold" value={v.salePriceGross} onChange={(e) => set("salePriceGross", e.target.value)} inputMode="decimal" placeholder="1,00" />
-            </div>
-
-            <div className="rounded-lg bg-gray-50 p-3 sm:col-span-3">
-              <div className="mb-2 text-xs font-semibold tracking-wide text-gray-600 uppercase">VK automatisch berechnen</div>
-              <div className="grid gap-2 sm:grid-cols-[1fr_1fr]">
-                <div className="flex gap-2">
-                  <input className="input" value={targetMargin} onChange={(e) => setTargetMargin(e.target.value)} placeholder="Marge %" inputMode="decimal" />
-                  <button type="button" className="btn whitespace-nowrap" onClick={applyMargin} disabled={ek === null || !targetMargin}>aus Marge</button>
-                </div>
-                <div className="flex gap-2">
-                  <input className="input" value={targetMarkup} onChange={(e) => setTargetMarkup(e.target.value)} placeholder="Aufschlag %" inputMode="decimal" />
-                  <button type="button" className="btn whitespace-nowrap" onClick={applyMarkup} disabled={ek === null || !targetMarkup}>aus Aufschlag</button>
-                </div>
+        <h2 className="h2 mb-1">Preise & Kalkulation</h2>
+        <p className="mb-4 text-sm text-gray-500">Einkaufspreis ohne Steuer eingeben. Der Verkaufspreis wird aus Marge und MwSt berechnet und kann danach beliebig gerundet werden.</p>
+        <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+          <div className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <label className="label">EK netto (€)</label>
+                <input name="purchasePriceNet" className="input" value={v.purchasePriceNet} onChange={(e) => setPrice({ purchasePriceNet: e.target.value })} inputMode="decimal" placeholder="1,00" />
               </div>
-              <div className="mt-2 flex items-center gap-2 text-sm">
-                <span className="text-gray-600">Rundung:</span>
-                <select className="input w-auto py-1" value={rounding} onChange={(e) => setRounding(e.target.value as Rounding)}>
-                  {ROUNDINGS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+              <div>
+                <label className="label">Marge (% auf EK)</label>
+                <input name="marginPercent" className="input" value={v.marginPercent} onChange={(e) => setPrice({ marginPercent: e.target.value })} inputMode="decimal" placeholder="60" />
+              </div>
+              <div>
+                <label className="label">MwSt</label>
+                <select name="vatRate" className="input" value={v.vatRate} onChange={(e) => setPrice({ vatRate: e.target.value })}>
+                  {VAT_RATES.map((r) => <option key={r} value={r}>{r} %</option>)}
                 </select>
               </div>
             </div>
+
+            {/* Rechenweg */}
+            <div className="rounded-md border border-gray-200 bg-gray-50">
+              <table className="table">
+                <tbody>
+                  <tr>
+                    <td className="text-gray-600">Einkaufspreis netto</td>
+                    <td className="text-right tabular-nums">{fmtEur(ek)}</td>
+                  </tr>
+                  <tr>
+                    <td className="text-gray-600">+ Marge {margin !== null ? `${fmtNum(margin)} %` : ""}</td>
+                    <td className="text-right tabular-nums">{calc ? fmtEur(calc.marginAmount) : "–"}</td>
+                  </tr>
+                  <tr className="font-medium">
+                    <td>= Verkaufspreis netto</td>
+                    <td className="text-right tabular-nums">{calc ? fmtEur(calc.saleNet) : "–"}</td>
+                  </tr>
+                  <tr>
+                    <td className="text-gray-600">+ MwSt {vat} %</td>
+                    <td className="text-right tabular-nums">{calc ? fmtEur(calc.vatAmount) : "–"}</td>
+                  </tr>
+                  <tr className="font-semibold">
+                    <td>= Verkaufspreis brutto (berechnet)</td>
+                    <td className="text-right tabular-nums">{calc ? fmtEur(calc.saleGross) : "–"}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
 
-          <div className="rounded-lg border border-gray-200">
-            <table className="table">
-              <tbody>
-                <tr><td className="text-gray-600">EK brutto</td><td className="text-right">{fmtEur(info.purchaseGross)}</td></tr>
-                <tr><td className="text-gray-600">VK netto</td><td className="text-right">{fmtEur(info.saleNet)}</td></tr>
-                <tr><td className="text-gray-600">enthaltene MwSt ({vat} %)</td><td className="text-right">{fmtEur(info.vatAmount)}</td></tr>
-                <tr>
-                  <td className="text-gray-600">Rohertrag / Stück</td>
-                  <td className={`text-right font-semibold ${info.profit !== null && info.profit < 0 ? "text-red-600" : ""}`}>{fmtEur(info.profit)}</td>
-                </tr>
-                <tr>
-                  <td className="text-gray-600">Marge (Handelsspanne)</td>
-                  <td className={`text-right font-semibold ${info.marginPercent !== null && info.marginPercent < 0 ? "text-red-600" : "text-green-700"}`}>{fmtPct(info.marginPercent)}</td>
-                </tr>
-                <tr><td className="text-gray-600">Aufschlag</td><td className="text-right">{fmtPct(info.markupPercent)}</td></tr>
-                <tr>
-                  <td className="text-gray-600">Grundpreis</td>
-                  <td className="text-right">{bp ? `${bp.unitLabel} = ${fmtEur(bp.price)}` : "–"}</td>
-                </tr>
-              </tbody>
-            </table>
+          <div className="space-y-3">
+            <div>
+              <label className="label">Verkaufspreis brutto (€)</label>
+              <input
+                name="salePriceGross"
+                className="input py-3 text-2xl font-semibold tabular-nums"
+                value={v.salePriceGross}
+                onChange={(e) => set("salePriceGross", e.target.value)}
+                inputMode="decimal"
+                placeholder="0,00"
+              />
+              <p className="mt-1 text-xs text-gray-500">
+                {rounded ? `Gerundet: berechnet waren ${fmtEur(calc!.saleGross)}.` : "Wird automatisch berechnet. Zum Runden einfach überschreiben."}
+              </p>
+            </div>
+            <div className="rounded-md border border-gray-200">
+              <table className="table">
+                <tbody>
+                  <tr>
+                    <td className="text-gray-600">Tatsächliche Marge</td>
+                    <td className={`text-right font-semibold tabular-nums ${info.marginPercent !== null && info.marginPercent < 0 ? "text-red-600" : ""}`}>{fmtPct(info.marginPercent)}</td>
+                  </tr>
+                  <tr>
+                    <td className="text-gray-600">Rohertrag / Stück</td>
+                    <td className={`text-right tabular-nums ${info.profit !== null && info.profit < 0 ? "text-red-600" : ""}`}>{fmtEur(info.profit)}</td>
+                  </tr>
+                  <tr>
+                    <td className="text-gray-600">VK netto</td>
+                    <td className="text-right tabular-nums">{fmtEur(info.saleNet)}</td>
+                  </tr>
+                  <tr>
+                    <td className="text-gray-600">Grundpreis</td>
+                    <td className="text-right tabular-nums">{bp ? `${bp.unitLabel} = ${fmtEur(bp.price)}` : "–"}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       </section>
@@ -388,11 +567,24 @@ export default function ArticleForm({
         </label>
       </section>
 
-      {state.error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>}
+      {state.error && <p className="alert-err">{state.error}</p>}
       <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-gray-200 bg-white/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
-        <button className="btn btn-primary px-6" disabled={pending}>{pending ? "Speichern …" : "💾 Speichern"}</button>
+        <button className="btn btn-primary px-6" disabled={pending || imgBusy}>
+          {pending ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+          {pending ? "Speichern …" : "Speichern"}
+        </button>
         <Link href={v.id ? `/artikel/${v.id}` : "/artikel"} className="btn">Abbrechen</Link>
       </div>
+
+      {pickerOpen && (
+        <CategoryPicker
+          categories={cats}
+          value={v.category}
+          onSelect={selectCategory}
+          onCreated={(c) => setCats((cs) => [...cs, c].sort((a, b) => a.name.localeCompare(b.name, "de")))}
+          onClose={() => setPickerOpen(false)}
+        />
+      )}
     </form>
   );
 }

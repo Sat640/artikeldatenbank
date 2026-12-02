@@ -1,3 +1,4 @@
+import { Trash2 } from "lucide-react";
 import { asc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { brands } from "@/db/schema";
@@ -28,7 +29,7 @@ export default async function MarkenPage() {
             {user.role === "admin" && (
               <form action={deleteBrand}>
                 <input type="hidden" name="id" value={b.id} />
-                <ConfirmButton className="btn btn-sm btn-ghost text-red-600" message={`Marke „${b.name}“ löschen? Artikel bleiben erhalten.`}>✕</ConfirmButton>
+                <ConfirmButton className="btn btn-sm btn-ghost text-red-600" message={`Marke „${b.name}“ löschen? Artikel bleiben erhalten.`}><Trash2 size={14} /></ConfirmButton>
               </form>
             )}
           </div>

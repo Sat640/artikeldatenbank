@@ -1,3 +1,4 @@
+import { Check, ChevronLeft, Package, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getArticle, getBatches, getMasterData } from "@/lib/queries";
@@ -39,10 +40,10 @@ export default async function ArtikelDetail({
 
   return (
     <div className="space-y-5">
-      {sp.gespeichert && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">✓ Gespeichert.</p>}
+      {sp.gespeichert && <p className="alert-ok">Gespeichert.</p>}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <Link href="/artikel" className="text-sm text-gray-500 hover:underline">← Artikel</Link>
+          <Link href="/artikel" className="inline-flex items-center gap-1 text-sm text-gray-500 hover:underline"><ChevronLeft size={15} /> Artikel</Link>
           <h1 className="h1">{a.name}</h1>
           <p className="text-sm text-gray-500">
             {[row.brandName, a.contentAmount ? `${fmtNum(toNum(a.contentAmount))} ${unitLabel(a.contentUnit)}` : null, row.categoryName]
@@ -52,7 +53,7 @@ export default async function ArtikelDetail({
           </p>
         </div>
         <div className="flex gap-2">
-          <Link href={`/artikel/${a.id}/bearbeiten`} className="btn btn-primary">✏️ Bearbeiten</Link>
+          <Link href={`/artikel/${a.id}/bearbeiten`} className="btn btn-primary"><Pencil size={15} /> Bearbeiten</Link>
           {user.role === "admin" && (
             <form action={deleteArticle}>
               <input type="hidden" name="id" value={a.id} />
@@ -68,12 +69,12 @@ export default async function ArtikelDetail({
         {/* Übersicht */}
         <div className="card lg:col-span-2">
           <div className="grid gap-5 sm:grid-cols-[160px_1fr]">
-            <div className="mx-auto flex aspect-square w-36 items-center justify-center overflow-hidden rounded-lg bg-gray-50 sm:w-auto">
+            <div className="mx-auto flex aspect-square w-36 items-center justify-center overflow-hidden rounded-md border border-gray-100 bg-white sm:w-auto">
               {a.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={a.imageUrl} alt="" className="h-full w-full object-contain" />
               ) : (
-                <span className="text-5xl text-gray-300">📦</span>
+                <Package size={48} strokeWidth={1.25} className="text-gray-300" />
               )}
             </div>
             <div>
@@ -88,8 +89,8 @@ export default async function ArtikelDetail({
                 <div><dt className="text-gray-500">EK netto</dt><dd>{fmtEur(ek)}</dd></div>
                 <div><dt className="text-gray-500">VK netto</dt><dd>{fmtEur(info.saleNet)}</dd></div>
                 <div><dt className="text-gray-500">Rohertrag</dt><dd className={info.profit !== null && info.profit < 0 ? "text-red-600" : ""}>{fmtEur(info.profit)}</dd></div>
-                <div><dt className="text-gray-500">Marge</dt><dd className="font-semibold">{fmtPct(info.marginPercent)}</dd></div>
-                <div><dt className="text-gray-500">Aufschlag</dt><dd>{fmtPct(info.markupPercent)}</dd></div>
+                <div><dt className="text-gray-500">Marge (auf EK)</dt><dd className="font-semibold">{fmtPct(info.marginPercent)}</dd></div>
+                <div><dt className="text-gray-500">MwSt-Betrag</dt><dd>{fmtEur(info.vatAmount)}</dd></div>
                 <div><dt className="text-gray-500">Bestand</dt><dd className={a.minStock !== null && stock < a.minStock ? "font-semibold text-red-600" : ""}>{stock}{a.minStock !== null ? ` (min. ${a.minStock})` : ""}</dd></div>
                 <div><dt className="text-gray-500">Lieferant</dt><dd>{row.supplierName ?? "–"}</dd></div>
                 <div><dt className="text-gray-500">Lief.-Art.-Nr.</dt><dd>{a.supplierArticleNo ?? "–"}</dd></div>
@@ -139,13 +140,13 @@ export default async function ArtikelDetail({
                     <form action={updateBatchQuantity} className="flex items-center gap-1">
                       <input type="hidden" name="id" value={b.id} />
                       <input name="quantity" defaultValue={b.quantity} className="input w-20 py-1" inputMode="numeric" />
-                      <button className="btn btn-sm" title="Menge speichern">✓</button>
+                      <button className="btn btn-sm" title="Menge speichern"><Check size={14} /></button>
                     </form>
                   </td>
                   <td className="text-right">
                     <form action={deleteBatch}>
                       <input type="hidden" name="id" value={b.id} />
-                      <ConfirmButton className="btn btn-sm btn-ghost text-red-600" message="Charge wirklich entfernen?">✕</ConfirmButton>
+                      <ConfirmButton className="btn btn-sm btn-ghost text-red-600" message="Charge wirklich entfernen?"><Trash2 size={14} /></ConfirmButton>
                     </form>
                   </td>
                 </tr>

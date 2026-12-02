@@ -26,7 +26,7 @@ export async function saveCategory(_p: MdState, f: FormData): Promise<MdState> {
   const vatRaw = s(f, "defaultVatRate");
   const defaultVatRate = vatRaw ? Number(vatRaw) : null;
   const marginRaw = toNum(s(f, "defaultMarginPercent"));
-  if (marginRaw !== null && (marginRaw < 0 || marginRaw >= 100)) return { error: "Marge muss zwischen 0 und 99 % liegen." };
+  if (marginRaw !== null && (marginRaw < 0 || marginRaw > 1000)) return { error: "Marge muss zwischen 0 und 1000 % liegen." };
   const values = { name, defaultVatRate, defaultMarginPercent: marginRaw === null ? null : marginRaw.toFixed(2) };
   try {
     if (id) await db.update(categories).set(values).where(eq(categories.id, id));
@@ -101,4 +101,30 @@ export async function deleteSupplier(f: FormData) {
   await db.delete(suppliers).where(eq(suppliers.id, Number(f.get("id"))));
   revalidatePath("/lieferanten");
   redirect("/lieferanten");
+}
+
+/** Schnell-Anlage aus dem Artikelformular heraus; gibt die neue Warengruppe zurück. */
+export async function quickCreateCategory(input: {
+  name: string;
+  defaultVatRate: number | null;
+  defaultMarginPercent: string;
+}): Promise<{ error?: string; category?: { id: number; name: string; defaultVatRate: number | null; defaultMarginPercent: string | null } }> {
+  await requireUser();
+  const name = input.name.trim().slice(0, 80);
+  if (!name) return { error: "Bitte einen Namen eingeben." };
+  const vat = input.defaultVatRate;
+  if (vat !== null && ![0, 7, 19].includes(vat)) return { error: "Ungültiger MwSt-Satz." };
+  const margin = toNum(input.defaultMarginPercent);
+  if (margin !== null && (margin < 0 || margin > 1000)) return { error: "Marge muss zwischen 0 und 1000 % liegen." };
+  try {
+    const [c] = await db
+      .insert(categories)
+      .values({ name, defaultVatRate: vat, defaultMarginPercent: margin === null ? null : margin.toFixed(2) })
+      .returning();
+    revalidatePath("/stammdaten/warengruppen");
+    return { category: c };
+  } catch (e) {
+    if (isUniqueViolation(e)) return { error: `„${name}“ gibt es schon.` };
+    throw e;
+  }
 }

@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import Link from "next/link";
 import { mhdWarnings } from "@/lib/queries";
 import { getSettings } from "@/lib/settings";
@@ -64,7 +65,7 @@ export default async function MhdPage({ searchParams }: { searchParams: Promise<
                     <form action={updateBatchQuantity} className="flex items-center gap-1">
                       <input type="hidden" name="id" value={r.batchId} />
                       <input name="quantity" defaultValue={r.quantity} className="input w-20 py-1" inputMode="numeric" />
-                      <button className="btn btn-sm">✓</button>
+                      <button className="btn btn-sm" title="Menge speichern"><Check size={14} /></button>
                     </form>
                   </td>
                   <td className="text-right">
@@ -77,7 +78,7 @@ export default async function MhdPage({ searchParams }: { searchParams: Promise<
               );
             })}
             {rows.length === 0 && (
-              <tr><td colSpan={6} className="py-10 text-center text-gray-500">Keine Ware in der Warnfrist. 👍</td></tr>
+              <tr><td colSpan={6} className="py-10 text-center text-gray-500">Keine Ware in der Warnfrist.</td></tr>
             )}
           </tbody>
         </table>

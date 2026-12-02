@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight, Package, Plus, Tags } from "lucide-react";
 import Link from "next/link";
 import { listArticles, getMasterData } from "@/lib/queries";
 import { toNum } from "@/lib/calc";
@@ -33,9 +34,9 @@ export default async function ArtikelPage({ searchParams }: { searchParams: Prom
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="h1">Artikel <span className="text-base font-normal text-gray-500">({total})</span></h1>
-        <Link href="/artikel/neu" className="btn btn-primary">+ Neuer Artikel</Link>
+        <Link href="/artikel/neu" className="btn btn-primary"><Plus size={15} /> Neuer Artikel</Link>
       </div>
-      {sp.geloescht && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">Artikel gelöscht.</p>}
+      {sp.geloescht && <p className="alert-ok">Artikel gelöscht.</p>}
 
       <div className="card space-y-3">
         <ScanBox autoFocus={false} />
@@ -90,7 +91,7 @@ export default async function ArtikelPage({ searchParams }: { searchParams: Prom
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={a.imageUrl} alt="" className="h-full w-full object-contain" loading="lazy" />
                       ) : (
-                        <span className="text-gray-300">📦</span>
+                        <Package size={18} strokeWidth={1.25} className="text-gray-300" />
                       )}
                     </div>
                   </td>
@@ -115,12 +116,12 @@ export default async function ArtikelPage({ searchParams }: { searchParams: Prom
           </tbody>
         </table>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 p-3">
-          <button className="btn btn-sm">🏷️ Etiketten für ausgewählte</button>
+          <button className="btn btn-sm"><Tags size={14} /> Etiketten für ausgewählte</button>
           {pages > 1 && (
             <div className="flex items-center gap-2 text-sm">
-              {page > 1 && <Link className="btn btn-sm" href={qs(page - 1)}>← zurück</Link>}
+              {page > 1 && <Link className="btn btn-sm" href={qs(page - 1)}><ChevronLeft size={14} /> zurück</Link>}
               <span className="text-gray-600">Seite {page} / {pages}</span>
-              {page < pages && <Link className="btn btn-sm" href={qs(page + 1)}>weiter →</Link>}
+              {page < pages && <Link className="btn btn-sm" href={qs(page + 1)}>weiter <ChevronRight size={14} /></Link>}
             </div>
           )}
         </div>

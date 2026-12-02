@@ -64,7 +64,7 @@ export const categories = pgTable("categories", {
   id: serial("id").primaryKey(),
   name: text("name").notNull().unique(),
   defaultVatRate: integer("default_vat_rate"),
-  defaultMarginPercent: numeric("default_margin_percent", { precision: 6, scale: 2 }),
+  defaultMarginPercent: numeric("default_margin_percent", { precision: 8, scale: 2 }), // Marge % auf EK
 });
 
 export const suppliers = pgTable("suppliers", {
@@ -102,6 +102,7 @@ export const articles = pgTable(
     vatRate: integer("vat_rate").notNull().default(19),
     purchasePriceNet: numeric("purchase_price_net", { precision: 12, scale: 4 }),
     salePriceGross: numeric("sale_price_gross", { precision: 10, scale: 2 }),
+    marginPercent: numeric("margin_percent", { precision: 8, scale: 2 }), // Marge % auf EK
     imageUrl: text("image_url"),
     mhdWarnDays: integer("mhd_warn_days"),
     minStock: integer("min_stock"),

@@ -1,5 +1,6 @@
 "use client";
 
+import { Download, Printer } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import JsBarcode from "jsbarcode";
 import { buildLabelHtml, buildZpl, type LabelData, type LabelOptions } from "@/lib/label";
@@ -151,14 +152,14 @@ export default function LabelPrinter({
       )}
       <div className={`flex flex-wrap gap-2 ${compact ? "" : ""}`}>
         <button type="button" className="btn btn-primary" onClick={onZebra} disabled={busy || !printable.length}>
-          🖨️ {total > 1 ? `${total} Etiketten drucken` : "Etikett drucken"}
+          <Printer size={15} /> {total > 1 ? `${total} Etiketten drucken` : "Etikett drucken"}
         </button>
         <button type="button" className="btn" onClick={onBrowser} disabled={!printable.length} title="Druck über den Windows-Druckertreiber">
           Über Browser drucken
         </button>
         {!compact && (
           <button type="button" className="btn btn-ghost" onClick={onDownload} disabled={!printable.length} title="ZPL-Datei herunterladen">
-            ZPL ⤓
+            <Download size={15} /> ZPL
           </button>
         )}
       </div>

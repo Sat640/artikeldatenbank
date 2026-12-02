@@ -37,11 +37,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return (
     <div className="space-y-6">
       {sp.fehler === "keine-berechtigung" && (
-        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">Für diese Seite brauchst du Administrator-Rechte.</p>
+        <p className="alert-err">Für diese Seite brauchst du Administrator-Rechte.</p>
       )}
       <div>
-        <h1 className="h1">Hallo {user.displayName} 👋</h1>
-        <p className="text-sm text-gray-500">{fmtDate(today)}</p>
+        <h1 className="h1">Übersicht</h1>
+        <p className="text-sm text-gray-500">Angemeldet als {user.displayName} · {fmtDate(today)}</p>
       </div>
 
       <div className="card">
@@ -62,11 +62,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="card">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="h2">⏰ MHD-Warnungen</h2>
-            <Link href="/mhd" className="text-sm text-brand-600 hover:underline">alle →</Link>
+            <h2 className="h2">MHD-Warnungen</h2>
+            <Link href="/mhd" className="text-sm text-brand-600 hover:underline">Alle anzeigen</Link>
           </div>
           {warnings.length === 0 ? (
-            <p className="text-sm text-gray-500">Keine Ware läuft bald ab. 👍</p>
+            <p className="text-sm text-gray-500">Keine Ware läuft bald ab.</p>
           ) : (
             <ul className="divide-y divide-gray-100">
               {warnings.slice(0, 8).map((w) => (
@@ -86,8 +86,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
         <div className="card">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="h2">🏷️ Etiketten neu drucken</h2>
-            <Link href="/etiketten" className="text-sm text-brand-600 hover:underline">drucken →</Link>
+            <h2 className="h2">Etiketten neu drucken</h2>
+            <Link href="/etiketten" className="text-sm text-brand-600 hover:underline">Zum Druck</Link>
           </div>
           {needLabel.length === 0 ? (
             <p className="text-sm text-gray-500">Alle Etiketten sind aktuell.</p>

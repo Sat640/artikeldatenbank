@@ -29,70 +29,41 @@ export function grossFromNet(net: number, vat: number) {
 }
 
 export type PriceInfo = {
-  saleNet: number | null;
-  vatAmount: number | null;
+  saleNet: number | null; // VK netto
+  vatAmount: number | null; // enthaltene MwSt
   profit: number | null; // Rohertrag pro Stück (netto)
-  marginPercent: number | null; // Handelsspanne in % vom VK netto
-  markupPercent: number | null; // Kalkulationsaufschlag in % vom EK
-  purchaseGross: number | null;
+  marginPercent: number | null; // Marge in % auf den EK (VK netto / EK - 1)
 };
 
+/**
+ * Kennzahlen aus EK netto und VK brutto.
+ * "Marge" ist hier – wie im Gewerbe üblich gerechnet – der Aufschlag auf den Einkaufspreis:
+ * EK 1,00 € und VK netto 1,60 € = 60 % Marge.
+ */
 export function priceInfo(purchaseNet: number | null, saleGross: number | null, vat: number): PriceInfo {
   const saleNet = saleGross !== null ? netFromGross(saleGross, vat) : null;
   const vatAmount = saleGross !== null && saleNet !== null ? saleGross - saleNet : null;
   const profit = saleNet !== null && purchaseNet !== null ? saleNet - purchaseNet : null;
-  const marginPercent = profit !== null && saleNet ? (profit / saleNet) * 100 : null;
-  const markupPercent = profit !== null && purchaseNet ? (profit / purchaseNet) * 100 : null;
-  const purchaseGross = purchaseNet !== null ? grossFromNet(purchaseNet, vat) : null;
-  return { saleNet, vatAmount, profit, marginPercent, markupPercent, purchaseGross };
+  const marginPercent = profit !== null && purchaseNet ? (profit / purchaseNet) * 100 : null;
+  return { saleNet, vatAmount, profit, marginPercent };
 }
 
-export type Rounding = "none" | "x9" | "x99" | "x49_99" | "x05";
+export type SaleCalc = {
+  marginAmount: number; // Marge in €
+  saleNet: number; // VK netto
+  vatAmount: number; // MwSt in €
+  saleGross: number; // VK brutto, auf Cent gerundet
+};
 
-export const ROUNDINGS: { value: Rounding; label: string }[] = [
-  { value: "none", label: "nicht runden" },
-  { value: "x99", label: "auf ,99 (z. B. 1,99)" },
-  { value: "x49_99", label: "auf ,49 / ,99" },
-  { value: "x9", label: "auf ,x9 (z. B. 1,29)" },
-  { value: "x05", label: "auf 5 Cent" },
-];
-
-/** Rundet einen Bruttopreis auf eine Preisschwelle (immer aufwärts). */
-export function roundPrice(gross: number, mode: Rounding): number {
-  const cents = Math.round(gross * 100);
-  switch (mode) {
-    case "x99": {
-      let c = Math.floor(cents / 100) * 100 + 99;
-      if (c < cents) c += 100;
-      return c / 100;
-    }
-    case "x49_99": {
-      const base = Math.floor(cents / 100) * 100;
-      if (cents <= base + 49) return (base + 49) / 100;
-      if (cents <= base + 99) return (base + 99) / 100;
-      return (base + 149) / 100;
-    }
-    case "x9": {
-      let c = Math.floor(cents / 10) * 10 + 9;
-      if (c < cents) c += 10;
-      return c / 100;
-    }
-    case "x05":
-      return (Math.ceil(cents / 5) * 5) / 100;
-    default:
-      return cents / 100;
-  }
-}
-
-/** VK brutto aus EK netto und gewünschter Handelsspanne (Marge in % vom VK netto). */
-export function saleFromMargin(purchaseNet: number, marginPercent: number, vat: number): number | null {
-  if (marginPercent >= 100) return null;
-  return grossFromNet(purchaseNet / (1 - marginPercent / 100), vat);
-}
-
-/** VK brutto aus EK netto und Aufschlag in % vom EK. */
-export function saleFromMarkup(purchaseNet: number, markupPercent: number, vat: number): number {
-  return grossFromNet(purchaseNet * (1 + markupPercent / 100), vat);
+/**
+ * Verkaufspreis aus EK netto + Marge (% auf EK) + MwSt.
+ * Beispiel: 1,00 € + 60 % = 1,60 € netto, + 7 % MwSt = 1,712 € → 1,71 €.
+ */
+export function saleFromMargin(purchaseNet: number, marginPercent: number, vat: number): SaleCalc {
+  const marginAmount = purchaseNet * (marginPercent / 100);
+  const saleNet = purchaseNet + marginAmount;
+  const vatAmount = saleNet * (vat / 100);
+  return { marginAmount, saleNet, vatAmount, saleGross: round2(saleNet + vatAmount) };
 }
 
 /** Grundpreis nach Preisangabenverordnung (je 1 kg bzw. 1 l). */

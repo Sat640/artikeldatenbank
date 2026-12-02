@@ -29,9 +29,9 @@ export function CategoryForm({ c }: { c?: { id: number; name: string; defaultVat
         name="defaultMarginPercent"
         defaultValue={c?.defaultMarginPercent ? Number(c.defaultMarginPercent).toString().replace(".", ",") : ""}
         className="input w-32"
-        placeholder="Ziel-Marge %"
+        placeholder="Marge % auf EK"
         inputMode="decimal"
-        title="Standard-Marge für die VK-Berechnung"
+        title="Standard-Marge (Aufschlag auf den EK) für die VK-Berechnung"
       />
       <button className="btn" disabled={pending}>{c ? "Speichern" : "+ Hinzufügen"}</button>
       <Msg state={state} />

@@ -3,7 +3,6 @@
 import { noReset } from "@/components/noReset";
 import { useActionState, useMemo, useState } from "react";
 import { saveSettingsAction, type SState } from "@/app/(app)/einstellungen/actions";
-import { ROUNDINGS, type Rounding } from "@/lib/calc";
 import type { LabelData, LabelOptions } from "@/lib/label";
 import LabelPrinter from "./LabelPrinter";
 
@@ -15,7 +14,6 @@ type S = {
   labelDarkness: number | null;
   labelShowDate: boolean;
   labelShowShop: boolean;
-  defaultRounding: Rounding;
 };
 
 const SAMPLE: LabelData = {
@@ -52,17 +50,9 @@ export default function SettingsForm({ initial, dateStr }: { initial: S; dateStr
           <label className="label">Name des Geschäfts</label>
           <input name="shopName" className="input" value={v.shopName} onChange={(e) => setV({ ...v, shopName: e.target.value })} />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label className="label">MHD-Warnung (Tage vorher)</label>
-            <input name="defaultWarnDays" className="input" inputMode="numeric" value={v.defaultWarnDays} onChange={(e) => setV({ ...v, defaultWarnDays: Number(e.target.value) || 0 })} />
-          </div>
-          <div>
-            <label className="label">Standard-Preisrundung</label>
-            <select name="defaultRounding" className="input" value={v.defaultRounding} onChange={(e) => setV({ ...v, defaultRounding: e.target.value as Rounding })}>
-              {ROUNDINGS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-            </select>
-          </div>
+        <div className="max-w-xs">
+          <label className="label">MHD-Warnung (Tage vorher)</label>
+          <input name="defaultWarnDays" className="input" inputMode="numeric" value={v.defaultWarnDays} onChange={(e) => setV({ ...v, defaultWarnDays: Number(e.target.value) || 0 })} />
         </div>
 
         <h2 className="h2 pt-2">Etikett (Zebra GK420, 80 × 34 mm)</h2>

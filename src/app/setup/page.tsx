@@ -22,7 +22,7 @@ export default async function SetupPage() {
         ) : (
           <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
             Bitte zuerst die Umgebungsvariable <code className="font-mono">SETUP_SECRET</code> setzen (bei Vercel unter
-            Settings → Environment Variables) und neu deployen. Den Wert gibst du dann hier als Einrichtungs-Code ein.
+            Settings &gt; Environment Variables) und neu deployen. Den Wert gibst du dann hier als Einrichtungs-Code ein.
           </p>
         )}
       </div>

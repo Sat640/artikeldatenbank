@@ -1,11 +1,10 @@
 import ArticleForm from "@/components/ArticleForm";
 import { getMasterData } from "@/lib/queries";
-import { getSettings } from "@/lib/settings";
 import { cleanEan } from "@/lib/ean";
 
 export default async function NeuPage({ searchParams }: { searchParams: Promise<{ ean?: string }> }) {
   const sp = await searchParams;
-  const [md, settings] = await Promise.all([getMasterData(), getSettings()]);
+  const md = await getMasterData();
   const ean = sp.ean ? cleanEan(sp.ean) : "";
   return (
     <div className="space-y-5">
@@ -24,6 +23,7 @@ export default async function NeuPage({ searchParams }: { searchParams: Promise<
           contentUnit: "",
           vatRate: "7",
           purchasePriceNet: "",
+          marginPercent: "",
           salePriceGross: "",
           imageUrl: "",
           mhdWarnDays: "",
@@ -33,7 +33,6 @@ export default async function NeuPage({ searchParams }: { searchParams: Promise<
         brands={md.brands.map((b) => b.name)}
         categories={md.categories}
         suppliers={md.suppliers.map((s) => s.name)}
-        defaultRounding={settings.defaultRounding}
         autoLookup={!!ean}
       />
     </div>

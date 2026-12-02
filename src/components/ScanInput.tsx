@@ -1,5 +1,6 @@
 "use client";
 
+import { Camera } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import CameraScanner from "./CameraScanner";
 
@@ -63,7 +64,7 @@ export default function ScanInput({
           enterKeyHint="search"
         />
         <button type="button" className={`btn ${large ? "px-4" : ""}`} onClick={() => setCamera(true)} title="Mit Kamera scannen">
-          📷<span className="hidden sm:inline">Kamera</span>
+          <Camera size={16} /><span className="hidden sm:inline">Kamera</span>
         </button>
         <button type="button" className={`btn btn-primary ${large ? "px-5" : ""}`} disabled={busy} onClick={() => submit(value)}>
           {busy ? "…" : "Suchen"}

@@ -57,10 +57,11 @@ export async function saveArticle(_prev: FormState, f: FormData): Promise<FormSt
 
   const purchasePriceNet = optNumStr(f, "purchasePriceNet", 4);
   const salePriceGross = optNumStr(f, "salePriceGross", 2);
+  const marginPercent = optNumStr(f, "marginPercent", 2);
   const contentAmount = optNumStr(f, "contentAmount", 3);
   const mhdWarnDays = optInt(f, "mhdWarnDays");
   const minStock = optInt(f, "minStock");
-  if ([purchasePriceNet, salePriceGross, contentAmount].includes("invalid"))
+  if ([purchasePriceNet, salePriceGross, contentAmount, marginPercent].includes("invalid"))
     return { error: "Bitte gültige Zahlen für Preise und Inhalt eingeben." };
   if (mhdWarnDays === "invalid" || minStock === "invalid")
     return { error: "Warnfrist und Mindestbestand müssen ganze Zahlen sein." };
@@ -100,6 +101,7 @@ export async function saveArticle(_prev: FormState, f: FormData): Promise<FormSt
     vatRate,
     purchasePriceNet: purchasePriceNet as string | null,
     salePriceGross: salePriceGross as string | null,
+    marginPercent: marginPercent as string | null,
     imageUrl,
     mhdWarnDays: mhdWarnDays as number | null,
     minStock: minStock as number | null,
