@@ -40,15 +40,22 @@ export default async function EinstellungenPage() {
       <div className="card text-sm text-gray-700">
         <h2 className="h2 mb-2">Drucker einrichten (einmalig pro PC)</h2>
         <ol className="list-decimal space-y-1 pl-5">
-          <li>Zebra-Treiber (ZDesigner) installieren und den GK420 per USB anschließen.</li>
+          <li>Zebra-Treiber (ZDesigner) installieren und den Drucker per USB anschließen. Das geht auch mit zwei Druckern, z. B. ein GK420d für Klebeetiketten und einer für Regaletiketten.</li>
           <li>
-            <strong>Zebra Browser Print</strong> von der Zebra-Webseite herunterladen, installieren und starten.
+            <strong>Zebra Browser Print</strong> von der Zebra-Webseite herunterladen, installieren und starten. Dort die Drucker hinzufügen.
           </li>
-          <li>Im Browser-Print-Programm den GK420 als Standarddrucker auswählen.</li>
-          <li>Hier ein Testetikett drucken und beim ersten Mal die Anfrage im Browser-Print-Fenster bzw. Browser erlauben.</li>
-          <li>Drucker auf die Etiketten kalibrieren: bei eingeschaltetem Drucker die Feed-Taste gedrückt halten, bis die LED 2× blinkt, dann loslassen.</li>
+          <li>Oben beim jeweiligen Etikettenformat auf „Drucker suchen“ klicken und den passenden Drucker wählen.</li>
+          <li>Ein Testetikett drucken und beim ersten Mal die Anfrage im Browser-Print-Fenster bzw. Browser erlauben.</li>
+          <li>
+            Nach jedem Rollenwechsel kalibrieren: Drucker an, die Feed-Taste gedrückt halten, bis die LED zweimal blinkt, dann loslassen. Der Drucker misst
+            dann die neue Etikettengröße.
+          </li>
+          <li>Der <strong>GK420d</strong> druckt ohne Farbband (Thermodirekt). Dafür Thermodirekt-Etiketten verwenden, sonst bleibt das Etikett weiß.</li>
         </ol>
-        <p className="mt-2 text-gray-500">Ohne Browser Print geht „Über Browser drucken“ über den normalen Windows-Druckdialog – dort Papierformat 80 × 34 mm und Ränder „Keine“ wählen.</p>
+        <p className="mt-2 text-gray-500">
+          Ohne Browser Print geht „Über Browser drucken“ über den normalen Windows-Druckdialog. Dort im Druckertreiber das Papierformat passend zum Etikett und Ränder
+          „Keine“ wählen.
+        </p>
       </div>
     </div>
   );

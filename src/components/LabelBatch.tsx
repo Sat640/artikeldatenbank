@@ -3,24 +3,25 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { labelDataFor, type ArticleForLabel } from "@/lib/labeldata";
-import type { LabelOptions } from "@/lib/label";
+import type { LabelFormat } from "@/lib/label";
 import { fmtEur } from "@/lib/format";
 import { toNum } from "@/lib/calc";
-import LabelPrinter, { LabelPreview } from "./LabelPrinter";
+import LabelPrinter, { FormatSwitch, LabelPreview, useFormatChoice } from "./LabelPrinter";
 import ScanInput from "./ScanInput";
 
 type Row = ArticleForLabel & { selected: boolean; copies: number; reason?: string };
 
 export default function LabelBatch({
   initial,
-  options,
+  formats,
   dateStr,
 }: {
   initial: (ArticleForLabel & { reason?: string; selected?: boolean })[];
-  options: LabelOptions;
+  formats: LabelFormat[];
   dateStr: string;
 }) {
   const [rows, setRows] = useState<Row[]>(initial.map((a) => ({ ...a, selected: a.selected ?? true, copies: 1 })));
+  const [format, chooseFormat] = useFormatChoice(formats);
   const [msg, setMsg] = useState<string | null>(null);
   const [previewId, setPreviewId] = useState<number | null>(initial[0]?.id ?? null);
 
@@ -108,11 +109,14 @@ export default function LabelBatch({
       <div className="space-y-4 lg:sticky lg:top-6 lg:self-start">
         <div className="card">
           <h2 className="h2 mb-3">Vorschau</h2>
-          {preview ? <LabelPreview data={labelDataFor(preview, dateStr)} options={options} scale={0.5} /> : <p className="text-sm text-gray-500">–</p>}
+          <div className="mb-3">
+            <FormatSwitch formats={formats} value={format.id} onChange={chooseFormat} />
+          </div>
+          {preview ? <LabelPreview data={labelDataFor(preview, dateStr)} format={format} scale={0.5} /> : <p className="text-sm text-gray-500">–</p>}
         </div>
         <div className="card">
           <h2 className="h2 mb-3">Drucken</h2>
-          <LabelPrinter items={items} options={options} showPreview={false} />
+          <LabelPrinter items={items} formats={formats} fixedFormatId={format.id} showPreview={false} />
           <p className="mt-3 text-xs text-gray-500">Nach dem Drucken werden die Artikel als „gedruckt“ markiert und verschwinden aus der Liste der offenen Etiketten.</p>
         </div>
       </div>

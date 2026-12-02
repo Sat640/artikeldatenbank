@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { articles, brands } from "@/db/schema";
 import { articlesNeedingLabel } from "@/lib/queries";
 import { getSettings } from "@/lib/settings";
-import { labelOptionsFrom, shortDateBerlin } from "@/lib/labeldata";
+import { labelFormatsFrom, shortDateBerlin } from "@/lib/labeldata";
 import LabelBatch from "@/components/LabelBatch";
 
 export default async function EtikettenPage({ searchParams }: { searchParams: Promise<{ ids?: string | string[] }> }) {
@@ -54,10 +54,10 @@ export default async function EtikettenPage({ searchParams }: { searchParams: Pr
           {ids.length
             ? `${initial.length} ausgewählte Artikel.`
             : "Artikel, die neu sind oder deren Preis/Daten sich seit dem letzten Druck geändert haben."}{" "}
-          Format 80 × 34 mm für Zebra GK420.
+          Format (Regal- oder Klebeetikett) rechts wählen.
         </p>
       </div>
-      <LabelBatch initial={initial} options={labelOptionsFrom(settings)} dateStr={shortDateBerlin()} />
+      <LabelBatch initial={initial} formats={labelFormatsFrom(settings)} dateStr={shortDateBerlin()} />
     </div>
   );
 }

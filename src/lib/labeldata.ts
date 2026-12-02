@@ -1,6 +1,6 @@
 import { basePrice, toNum, unitLabel } from "./calc";
 import { fmtNum } from "./format";
-import type { LabelData, LabelOptions } from "./label";
+import type { LabelData, LabelFormat } from "./label";
 
 export type ArticleForLabel = {
   id: number;
@@ -49,21 +49,14 @@ export function labelDataFor(a: ArticleForLabel, dateStr: string): LabelData {
   };
 }
 
-export function labelOptionsFrom(s: {
-  labelOffsetX: number;
-  labelOffsetY: number;
-  labelDarkness: number | null;
+/** Etikettenformate inkl. der allgemeinen Optionen (Datum, Geschäftsname). */
+export function labelFormatsFrom(s: {
+  labelFormats: Omit<LabelFormat, "showDate" | "shopName">[];
   labelShowDate: boolean;
   labelShowShop: boolean;
   shopName: string;
-}): LabelOptions {
-  return {
-    offsetX: s.labelOffsetX,
-    offsetY: s.labelOffsetY,
-    darkness: s.labelDarkness ?? undefined,
-    showDate: s.labelShowDate,
-    shopName: s.labelShowShop ? s.shopName || null : null,
-  };
+}): LabelFormat[] {
+  return s.labelFormats.map((f) => ({ ...f, showDate: s.labelShowDate, shopName: s.labelShowShop ? s.shopName || null : null }));
 }
 
 /** Kurzes Datum "02.12.26" in deutscher Zeit */

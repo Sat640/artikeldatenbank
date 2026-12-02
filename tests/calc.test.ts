@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { basePrice, priceInfo, saleFromMargin } from "../src/lib/calc";
-import { buildZpl, LABEL_H, LABEL_W } from "../src/lib/label";
+import { buildZpl, DEFAULT_FORMATS, type LabelFormat } from "../src/lib/label";
+
+const REGAL: LabelFormat = DEFAULT_FORMATS[0];
 import { basePriceText, depositText, labelDataFor } from "../src/lib/labeldata";
 import { isValidGtin } from "../src/lib/ean";
 
@@ -50,21 +52,23 @@ test("EAN-Prüfziffer", () => {
 test("ZPL-Etikett 80×34 mm", () => {
   const z = buildZpl(
     { name: "Vollmilch", brand: "Hof", content: "500 ml", price: 1, basePrice: "1 l = 2,00 €", ean: "4006381333931", articleNo: "7", date: "02.12.26" },
-    { offsetX: 4, offsetY: -2 },
+    { ...REGAL, offsetX: 4, offsetY: -2 },
     3,
   );
   assert.ok(z.startsWith("^XA"));
   assert.ok(z.endsWith("^XZ"));
-  assert.ok(z.includes(`^PW${LABEL_W}`) && LABEL_W === 640);
-  assert.ok(z.includes(`^LL${LABEL_H}`) && LABEL_H === 272);
+  assert.ok(z.includes("^PW640") && z.includes("^LL272"));
   assert.ok(z.includes("^CI28"));
   assert.ok(z.includes("^LH4,-2"));
-  assert.ok(z.includes("^BEN,64,Y,N^FD400638133393^FS"), "EAN-13 mit 12 Ziffern");
+  assert.ok(z.includes("^MTD"), "GK420d = Thermodirekt");
+  assert.ok(z.includes("^MNY"), "Etiketten mit Lücke");
+  assert.ok(/\^BY2\^BEN,\d+,Y,N\^FD400638133393\^FS/.test(z), "EAN-13 mit 12 Ziffern");
   assert.ok(z.includes("^FD1,00 €^FS"));
   assert.ok(z.includes("^FD1 l = 2,00 €^FS"));
   assert.ok(z.includes("^PQ3,"));
-  const evil = buildZpl({ name: "A^XZ~JR", price: 1 }, {});
+  const evil = buildZpl({ name: "A^XZ~JR", price: 1 }, REGAL);
   assert.ok(!evil.includes("A^XZ") && !evil.includes("~JR"));
+  assert.ok(buildZpl({ name: "x", price: 1 }, { ...REGAL, printer: "gk420t" }).includes("^MTT"));
 });
 
 test("Pfand auf dem Etikett", () => {
@@ -73,8 +77,8 @@ test("Pfand auf dem Etikett", () => {
   assert.equal(depositText(null), null);
   assert.equal(depositText("0"), null);
   const base = { id: 1, name: "Bier", brandName: "X", ean: null, articleNo: null, contentAmount: "330", contentUnit: "ml", salePriceGross: "1.29" };
-  const mit = buildZpl(labelDataFor({ ...base, depositAmount: "0.25" }, "01.01.27"), {});
-  const ohne = buildZpl(labelDataFor({ ...base, depositAmount: null }, "01.01.27"), {});
+  const mit = buildZpl(labelDataFor({ ...base, depositAmount: "0.25" }, "01.01.27"), REGAL);
+  const ohne = buildZpl(labelDataFor({ ...base, depositAmount: null }, "01.01.27"), REGAL);
   assert.ok(mit.includes("^FDzzgl. 0,25 € Pfand^FS"));
   assert.ok(!ohne.includes("Pfand"));
   // Grundpreis ohne Pfand gerechnet: 1,29 € / 0,33 l = 3,91 €/l

@@ -1,13 +1,15 @@
 "use client";
 
-import { Download, Printer } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import JsBarcode from "jsbarcode";
-import { buildLabelHtml, buildZpl, type LabelData, type LabelOptions } from "@/lib/label";
+import { Download, Printer } from "lucide-react";
+import { buildLabelHtml, buildZpl, labelDots, layoutLabel, type LabelData, type LabelFormat } from "@/lib/label";
 import { printZpl } from "@/lib/zebra";
 import { markLabelsPrinted } from "@/app/(app)/artikel/actions";
 
 export type LabelItem = { id: number; data: LabelData; copies: number };
+
+const FORMAT_KEY = "adb.etikettenformat";
 
 function barcodeSvg(ean: string | null | undefined): string | null {
   if (!ean || typeof document === "undefined") return null;
@@ -29,40 +31,76 @@ function barcodeSvg(ean: string | null | undefined): string | null {
   svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
   svg.setAttribute("width", "100%");
   svg.setAttribute("height", "100%");
-  svg.setAttribute("preserveAspectRatio", "xMinYMin meet");
+  svg.setAttribute("preserveAspectRatio", "none");
   return svg.outerHTML;
 }
 
 /** Vorschau, die sich an die verfügbare Breite anpasst (max. `scale` Pixel pro Druckpunkt). */
-export function LabelPreview({ data, options, scale = 0.6 }: { data: LabelData; options: LabelOptions; scale?: number }) {
+export function LabelPreview({ data, format, scale = 0.6 }: { data: LabelData; format: LabelFormat; scale?: number }) {
   const boxRef = useRef<HTMLDivElement>(null);
+  const { W, H } = labelDots(format);
   const [fit, setFit] = useState(scale);
   const [html, setHtml] = useState("");
   useEffect(() => {
     const el = boxRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setFit(Math.min(scale, (el.clientWidth - 2) / 640)));
+    const ro = new ResizeObserver(() => setFit(Math.min(scale, (el.clientWidth - 2) / W)));
     ro.observe(el);
     return () => ro.disconnect();
-  }, [scale]);
+  }, [scale, W]);
   useEffect(() => {
-    setHtml(buildLabelHtml(data, options, fit, barcodeSvg(data.ean)));
-  }, [data, options, fit]);
+    setHtml(buildLabelHtml(data, format, fit, barcodeSvg(data.ean)));
+  }, [data, format, fit]);
   return (
     <div ref={boxRef} className="w-full">
       <div
-        className="overflow-hidden rounded-md border border-gray-300 shadow-sm"
-        style={{ width: 640 * fit + 2, height: 272 * fit + 2 }}
+        className="overflow-hidden rounded-sm border border-gray-300 shadow-sm"
+        style={{ width: W * fit + 2, height: H * fit + 2 }}
         dangerouslySetInnerHTML={{ __html: html }}
       />
     </div>
   );
 }
 
-function browserPrint(items: LabelItem[], options: LabelOptions) {
+/** Gewähltes Etikettenformat, pro PC gemerkt. */
+export function useFormatChoice(formats: LabelFormat[]) {
+  const [formatId, setFormatId] = useState(formats[0]?.id);
+  useEffect(() => {
+    const saved = localStorage.getItem(FORMAT_KEY);
+    if (saved && formats.some((f) => f.id === saved)) setFormatId(saved);
+  }, [formats]);
+  const choose = (id: string) => {
+    setFormatId(id);
+    localStorage.setItem(FORMAT_KEY, id);
+  };
+  return [formats.find((f) => f.id === formatId) ?? formats[0], choose] as const;
+}
+
+export function FormatSwitch({ formats, value, onChange }: { formats: LabelFormat[]; value: string; onChange: (id: string) => void }) {
+  if (formats.length < 2) return null;
+  return (
+    <div className="inline-flex flex-wrap rounded-md border border-gray-300 p-0.5">
+      {formats.map((f) => (
+        <button
+          key={f.id}
+          type="button"
+          onClick={() => onChange(f.id)}
+          className={`rounded px-3 py-1 text-sm font-medium ${f.id === value ? "bg-slate-900 text-white" : "text-gray-700 hover:bg-gray-100"}`}
+        >
+          {f.name}
+          <span className={`ml-1.5 text-xs ${f.id === value ? "text-slate-300" : "text-gray-400"}`}>
+            {f.widthMm}×{f.heightMm}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function browserPrint(items: LabelItem[], format: LabelFormat) {
   const pages: string[] = [];
   for (const it of items) {
-    const html = buildLabelHtml(it.data, options, null, barcodeSvg(it.data.ean));
+    const html = buildLabelHtml(it.data, format, null, barcodeSvg(it.data.ean));
     for (let i = 0; i < Math.max(1, it.copies); i++) pages.push(`<div class="page">${html}</div>`);
   }
   const w = window.open("", "_blank", "width=600,height=400");
@@ -70,11 +108,12 @@ function browserPrint(items: LabelItem[], options: LabelOptions) {
     alert("Bitte Pop-ups für diese Seite erlauben.");
     return;
   }
+  const size = `${format.widthMm}mm ${format.heightMm}mm`;
   w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Etiketten</title>
 <style>
-  @page { size: 80mm 34mm; margin: 0; }
+  @page { size: ${size}; margin: 0; }
   html, body { margin: 0; padding: 0; }
-  .page { width: 80mm; height: 34mm; overflow: hidden; page-break-after: always; break-after: page; }
+  .page { width: ${format.widthMm}mm; height: ${format.heightMm}mm; overflow: hidden; page-break-after: always; break-after: page; }
   .page:last-child { page-break-after: auto; break-after: auto; }
 </style></head><body>${pages.join("")}
 <script>window.onload = () => { setTimeout(() => { window.print(); }, 200); };<\/script>
@@ -84,29 +123,34 @@ function browserPrint(items: LabelItem[], options: LabelOptions) {
 
 export default function LabelPrinter({
   items,
-  options,
+  formats,
   showPreview = true,
-  compact = false,
+  markAsPrinted = true,
+  fixedFormatId,
 }: {
   items: LabelItem[];
-  options: LabelOptions;
+  formats: LabelFormat[];
   showPreview?: boolean;
-  compact?: boolean;
+  markAsPrinted?: boolean;
+  fixedFormatId?: string;
 }) {
+  const [chosen, choose] = useFormatChoice(formats);
   const [status, setStatus] = useState<{ type: "ok" | "error" | "info"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [, startTransition] = useTransition();
+
+  const format = (fixedFormatId && formats.find((f) => f.id === fixedFormatId)) || chosen;
   const printable = useMemo(() => items.filter((i) => i.data.price !== null && i.copies > 0), [items]);
   const total = printable.reduce((s, i) => s + i.copies, 0);
   const missingPrice = items.length - items.filter((i) => i.data.price !== null).length;
+  const barcodeDropped = items.length === 1 && format.barcode && !!items[0].data.ean && layoutLabel(items[0].data, format).barcodeDropped;
 
-  const zpl = () => printable.map((i) => buildZpl(i.data, options, i.copies)).join("\n");
+  const zpl = () => printable.map((i) => buildZpl(i.data, format, i.copies)).join("\n");
 
   const markPrinted = () => {
-    const ids = printable.map((i) => i.id);
-    startTransition(() => {
-      markLabelsPrinted(ids);
-    });
+    if (!markAsPrinted) return;
+    const ids = printable.map((i) => i.id).filter((id) => id > 0);
+    if (ids.length) startTransition(() => markLabelsPrinted(ids));
   };
 
   const onZebra = async () => {
@@ -114,8 +158,8 @@ export default function LabelPrinter({
     setBusy(true);
     setStatus({ type: "info", text: "Sende an Drucker …" });
     try {
-      const printer = await printZpl(zpl());
-      setStatus({ type: "ok", text: `${total} Etikett${total === 1 ? "" : "en"} an „${printer}“ gesendet.` });
+      const printer = await printZpl(zpl(), format.id);
+      setStatus({ type: "ok", text: `${total} ${format.name}${total === 1 ? "" : "en"} an „${printer}“ gesendet.` });
       markPrinted();
     } catch (e) {
       setStatus({ type: "error", text: e instanceof Error ? e.message : String(e) });
@@ -126,7 +170,7 @@ export default function LabelPrinter({
 
   const onBrowser = () => {
     if (!printable.length) return;
-    browserPrint(printable, options);
+    browserPrint(printable, format);
     markPrinted();
   };
 
@@ -135,43 +179,35 @@ export default function LabelPrinter({
     const blob = new Blob([zpl()], { type: "text/plain;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `etiketten-${new Date().toISOString().slice(0, 10)}.zpl`;
+    a.download = `etiketten-${format.id}-${new Date().toISOString().slice(0, 10)}.zpl`;
     a.click();
     URL.revokeObjectURL(a.href);
   };
 
   return (
     <div className="space-y-3">
-      {showPreview && items.length === 1 && <LabelPreview data={items[0].data} options={options} />}
+      {!fixedFormatId && <FormatSwitch formats={formats} value={format.id} onChange={choose} />}
+      {showPreview && items.length === 1 && <LabelPreview data={items[0].data} format={format} />}
+      {barcodeDropped && <p className="text-xs text-gray-500">Der Barcode passt auf dieses Format nicht lesbar und wird weggelassen.</p>}
       {missingPrice > 0 && (
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+        <p className="alert-warn">
           {missingPrice === 1 && items.length === 1
             ? "Für ein Etikett braucht der Artikel einen Verkaufspreis."
             : `${missingPrice} Artikel ohne Verkaufspreis werden übersprungen.`}
         </p>
       )}
-      <div className={`flex flex-wrap gap-2 ${compact ? "" : ""}`}>
+      <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-primary" onClick={onZebra} disabled={busy || !printable.length}>
           <Printer size={15} /> {total > 1 ? `${total} Etiketten drucken` : "Etikett drucken"}
         </button>
         <button type="button" className="btn" onClick={onBrowser} disabled={!printable.length} title="Druck über den Windows-Druckertreiber">
           Über Browser drucken
         </button>
-        {!compact && (
-          <button type="button" className="btn btn-ghost" onClick={onDownload} disabled={!printable.length} title="ZPL-Datei herunterladen">
-            <Download size={15} /> ZPL
-          </button>
-        )}
+        <button type="button" className="btn btn-ghost" onClick={onDownload} disabled={!printable.length} title="ZPL-Datei herunterladen">
+          <Download size={15} /> ZPL
+        </button>
       </div>
-      {status && (
-        <p
-          className={`rounded-lg px-3 py-2 text-sm ${
-            status.type === "ok" ? "bg-green-50 text-green-800" : status.type === "error" ? "bg-red-50 text-red-700" : "bg-gray-100 text-gray-700"
-          }`}
-        >
-          {status.text}
-        </p>
-      )}
+      {status && <p className={status.type === "ok" ? "alert-ok" : status.type === "error" ? "alert-err" : "alert-info"}>{status.text}</p>}
     </div>
   );
 }

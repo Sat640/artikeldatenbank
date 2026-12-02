@@ -30,6 +30,10 @@ Artikelverwaltung für den Laden mit **EAN-Scan**, **Preis- und Margenkalkulatio
 - **Chargen mit MHD:**
   - Pro Wareneingang Menge, MHD, Los-Nr., Lieferant und EK.
   - **Warnungen** für abgelaufene und bald ablaufende Ware auf der Übersicht und unter „MHD & Chargen“.
+- **Etiketten in zwei Formaten:** Regaletikett und Klebeetikett, jeweils mit eigenem Druckermodell (GK420d / GK420t), eigener Größe (Auswahl gängiger Größen oder frei), Etikettenart, Dunkelheit und Versatz.
+  - Das Layout wird für jede Größe berechnet. Der Barcode wird nur gedruckt, wenn er lesbar draufpasst (0,25 mm Modulbreite). Grundpreis und Pfand werden nie abgeschnitten.
+  - Pro PC lässt sich festlegen, welcher Drucker welches Format druckt (z. B. GK420d für Klebeetiketten).
+  - Beim Drucken wählt man das Format. Die Auswahl wird pro PC gemerkt.
 - **Regaletiketten:**
   - Einzeln oder gesammelt drucken.
   - Die Liste „Etiketten offen“ zeigt automatisch alle Artikel, deren Preis oder Daten sich seit dem letzten Druck geändert haben.
@@ -110,7 +114,7 @@ npm run db:generate  # nach Änderungen an src/db/schema.ts neue Migration erzeu
 | `src/lib/calc.ts` | Marge, MwSt, Grundpreis |
 | `src/lib/productsources.ts` | Produktdatenbanken und Bildsuche |
 | `src/lib/imageprep.ts` | Hintergrund entfernen, zuschneiden, quadratisch ausgeben |
-| `src/lib/label.ts` | Etikettenlayout 80 × 34 mm (ZPL + HTML-Vorschau) |
+| `src/lib/label.ts` | Etikettenformate und Layout für jede Größe (ZPL + HTML-Vorschau) |
 | `src/lib/zebra.ts` | Druck über Zebra Browser Print |
 | `src/app/(app)/` | Alle Seiten hinter dem Login |
 | `src/app/api/lookup` | EAN-Abfrage (eigene DB → Open Food Facts → Open Beauty Facts) |

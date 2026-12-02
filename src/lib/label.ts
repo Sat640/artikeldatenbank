@@ -1,13 +1,11 @@
 /**
- * Regaletikett 80 × 34 mm für Zebra GK420 (203 dpi = 8 Punkte/mm → 640 × 272 Punkte).
- * Erzeugt ZPL für den Drucker und HTML für Vorschau / Browser-Druck aus demselben Layout.
+ * Etiketten für Zebra-Drucker (GK420d / GK420t, 203 dpi = 8 Punkte pro mm).
+ * Das Layout wird für jede Etikettengröße berechnet und als Liste von Elementen
+ * beschrieben. Daraus entstehen ZPL (Drucker) und HTML (Vorschau / Browser-Druck),
+ * damit Vorschau und Druck immer übereinstimmen.
  */
 
-export const LABEL_W_MM = 80;
-export const LABEL_H_MM = 34;
 export const DOTS_PER_MM = 8;
-export const LABEL_W = LABEL_W_MM * DOTS_PER_MM; // 640
-export const LABEL_H = LABEL_H_MM * DOTS_PER_MM; // 272
 
 export type LabelData = {
   name: string;
@@ -21,40 +19,92 @@ export type LabelData = {
   date?: string | null; // z. B. "02.12.26"
 };
 
-export type LabelOptions = {
-  offsetX?: number; // Punkte
-  offsetY?: number;
-  darkness?: number; // 0–30
-  showDate?: boolean;
-  shopName?: string | null;
+export type PrinterModel = "gk420d" | "gk420t" | "gk420t-direkt";
+export type MediaSensing = "gap" | "continuous" | "mark";
+
+export type LabelFormat = {
+  id: string;
+  name: string;
+  widthMm: number;
+  heightMm: number;
+  printer: PrinterModel;
+  media: MediaSensing;
+  barcode: boolean; // Barcode drucken, wenn er lesbar draufpasst
+  offsetX: number; // Punkte
+  offsetY: number;
+  darkness: number | null; // 0–30, null = Druckereinstellung
+  showDate: boolean;
+  shopName: string | null;
 };
+
+export const PRINTERS: { value: PrinterModel; label: string }[] = [
+  { value: "gk420d", label: "GK420d (ohne Farbband)" },
+  { value: "gk420t", label: "GK420t mit Farbband" },
+  { value: "gk420t-direkt", label: "GK420t ohne Farbband" },
+];
+
+export const MEDIA: { value: MediaSensing; label: string }[] = [
+  { value: "gap", label: "Etiketten mit Lücke (Standard)" },
+  { value: "mark", label: "Etiketten mit schwarzer Markierung" },
+  { value: "continuous", label: "Endlosmaterial" },
+];
+
+/** Gängige Größen für Regal- und Klebeetiketten (Breite × Höhe in mm). */
+export const SIZE_PRESETS: { w: number; h: number; label: string }[] = [
+  { w: 80, h: 34, label: "80 × 34 mm (Regaletikett)" },
+  { w: 70, h: 30, label: "70 × 30 mm" },
+  { w: 60, h: 40, label: "60 × 40 mm" },
+  { w: 60, h: 30, label: "60 × 30 mm" },
+  { w: 57, h: 32, label: "57 × 32 mm (Klebeetikett)" },
+  { w: 51, h: 25, label: "51 × 25 mm (2 × 1 Zoll)" },
+  { w: 50, h: 30, label: "50 × 30 mm" },
+  { w: 50, h: 25, label: "50 × 25 mm" },
+  { w: 40, h: 30, label: "40 × 30 mm" },
+  { w: 38, h: 25, label: "38 × 25 mm" },
+  { w: 76, h: 51, label: "76 × 51 mm (3 × 2 Zoll)" },
+  { w: 102, h: 51, label: "102 × 51 mm (4 × 2 Zoll)" },
+];
+
+export const DEFAULT_FORMATS: LabelFormat[] = [
+  {
+    id: "regal",
+    name: "Regaletikett",
+    widthMm: 80,
+    heightMm: 34,
+    printer: "gk420d",
+    media: "gap",
+    barcode: true,
+    offsetX: 0,
+    offsetY: 0,
+    darkness: null,
+    showDate: true,
+    shopName: null,
+  },
+  {
+    id: "klebe",
+    name: "Klebeetikett",
+    widthMm: 57,
+    heightMm: 32,
+    printer: "gk420d",
+    media: "gap",
+    barcode: true,
+    offsetX: 0,
+    offsetY: 0,
+    darkness: null,
+    showDate: true,
+    shopName: null,
+  },
+];
+
+export function labelDots(f: Pick<LabelFormat, "widthMm" | "heightMm">) {
+  return { W: Math.round(f.widthMm * DOTS_PER_MM), H: Math.round(f.heightMm * DOTS_PER_MM) };
+}
 
 export function priceText(p: number | null) {
   return p === null ? "" : p.toFixed(2).replace(".", ",") + " €";
 }
 
-function priceFontHeight(text: string, withDeposit = false) {
-  const h = text.length <= 6 ? 104 : text.length <= 7 ? 92 : text.length <= 8 ? 78 : 64;
-  return withDeposit ? Math.min(h, 84) : h; // mit Pfandzeile etwas kleiner
-}
-
-/**
- * Rechte Spalte: Preis, Grundpreis, ggf. Pfand. Ohne Pfand: Preis 118–222, Grundpreis ab 226.
- * Mit Pfand: Preis 116–200, Grundpreis ab 204, Pfand ab 234 (Etikett endet bei 272).
- */
-function rightColumn(d: LabelData) {
-  const price = priceText(d.price);
-  const dep = !!d.deposit;
-  const ph = priceFontHeight(price, dep);
-  const box = dep ? 84 : 104;
-  return {
-    price,
-    ph,
-    priceY: (dep ? 116 : 118) + Math.round((box - ph) / 2),
-    baseY: dep ? 204 : 226,
-    depositY: 234,
-  };
-}
+// ---------------------------------------------------------------- Barcode
 
 type BarcodeSpec =
   | { type: "EAN13"; data: string } // 12 Ziffern, Prüfziffer rechnet der Drucker
@@ -72,97 +122,220 @@ export function barcodeSpec(ean: string | null | undefined): BarcodeSpec | null 
   return null;
 }
 
+/** Breite in Modulen inkl. Platz für die vorangestellte Klarschrift-Ziffer. */
+function barcodeModules(spec: BarcodeSpec) {
+  switch (spec.type) {
+    case "EAN13":
+      return { lead: 10, bars: 95 };
+    case "UPCA":
+      return { lead: 10, bars: 95 };
+    case "EAN8":
+      return { lead: 0, bars: 67 };
+    case "CODE128":
+      return { lead: 0, bars: 11 * spec.data.length + 35 };
+  }
+}
+
+// ---------------------------------------------------------------- Layout
+
+export type TextEl = { kind: "text"; role: string; x: number; y: number; w: number; h: number; lines: number; align: "L" | "R"; bold: boolean; text: string };
+export type LineEl = { kind: "line"; x: number; y: number; w: number; thick: number };
+export type BarcodeEl = { kind: "barcode"; x: number; y: number; w: number; module: number; barHeight: number; totalHeight: number; spec: BarcodeSpec };
+export type LabelEl = TextEl | LineEl | BarcodeEl;
+
+const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
+/** geschätzte Zeichenbreite der Zebra-Schrift 0 (relativ zur Schrifthöhe) */
+const CHAR = 0.5;
+const PRICE_CHAR = 0.56;
+
+/** Schriftgröße so wählen, dass ein einzeiliger Text vollständig in die Breite passt (Pflichtangaben). */
+function fitFont(text: string, h: number, width: number, min = 10) {
+  return Math.max(min, Math.min(h, Math.floor(width / (text.length * CHAR))));
+}
+
+function fitText(text: string, h: number, width: number, lines: number) {
+  const perLine = Math.max(4, Math.floor(width / (h * CHAR)));
+  const max = perLine * lines;
+  const used = Math.min(lines, Math.max(1, Math.ceil(text.length / perLine)));
+  const t = text.length > max ? text.slice(0, max - 3).trimEnd() + "..." : text;
+  return { text: t, lines: used };
+}
+
+/** Berechnet die Positionen aller Elemente für ein Etikett beliebiger Größe. */
+export function layoutLabel(d: LabelData, f: LabelFormat): { W: number; H: number; els: LabelEl[]; barcodeDropped: boolean } {
+  const { W, H } = labelDots(f);
+  const els: LabelEl[] = [];
+  // Schriftskalierung bezogen auf 80 × 34 mm; Mittelwert aus Breite und Höhe,
+  // damit schmale Etiketten nicht unnötig winzige Schrift bekommen
+  const fs = Math.min(H / 272, Math.sqrt((W / 640) * (H / 272)));
+  const m = clamp(Math.round(Math.min(W, H) * 0.06), 8, 16); // Rand
+  const gap = Math.max(3, Math.round(6 * fs));
+  const innerW = W - 2 * m;
+
+  let y = Math.max(6, Math.round(m * 0.7));
+
+  // Artikelname (1–2 Zeilen)
+  const nameH = clamp(Math.round(32 * fs), 16, 44);
+  const name = fitText(d.name, nameH, innerW, H >= 180 ? 2 : 1);
+  els.push({ kind: "text", role: "name", x: m, y, w: innerW, h: nameH, lines: name.lines, align: "L", bold: true, text: name.text });
+  y += nameH * name.lines + Math.round(gap * 0.6);
+
+  // Marke · Inhalt
+  const sub = [d.brand, d.content].filter(Boolean).join("  ·  ");
+  const subH = clamp(Math.round(24 * fs), 12, 30);
+  if (sub) {
+    els.push({ kind: "text", role: "sub", x: m, y, w: innerW, h: subH, lines: 1, align: "L", bold: false, text: fitText(sub, subH, innerW, 1).text });
+    y += subH + Math.round(gap * 0.6);
+  }
+
+  // Trennlinie
+  const thick = Math.max(1, Math.round(2 * fs));
+  els.push({ kind: "line", x: m, y, w: innerW, thick });
+  y += thick + gap;
+
+  const bottom = H - Math.max(5, Math.round(m * 0.6));
+  const smallH = clamp(Math.round(26 * fs), 12, 30); // Grundpreis / Pfand
+  const footH = clamp(Math.round(18 * fs), 11, 20);
+  const foot = [f.showDate ? d.date : null, d.articleNo ? `Art. ${d.articleNo}` : null, f.shopName].filter(Boolean).join("  ");
+  const price = priceText(d.price);
+
+  // Barcode nur, wenn er mit 2 Punkten Modulbreite (0,25 mm, gut scanbar) draufpasst
+  const spec = f.barcode ? barcodeSpec(d.ean) : null;
+  let bc: BarcodeEl | null = null;
+  let barcodeDropped = false;
+  if (spec) {
+    const mod = 2;
+    const { lead, bars } = barcodeModules(spec);
+    const bcW = (lead + bars) * mod;
+    const minPriceW = Math.max(price.length, 6) * PRICE_CHAR * clamp(Math.round(48 * fs), 22, 60);
+    const areaBottom = (foot ? bottom - footH - Math.round(gap * 0.5) : bottom);
+    const interp = 10 * mod + 4;
+    const barHeight = Math.min(Math.round(72 * fs), areaBottom - y - interp);
+    if (bcW + gap + minPriceW <= innerW && barHeight >= 24) {
+      const totalHeight = barHeight + interp;
+      const by = y + Math.max(0, Math.round((areaBottom - y - totalHeight) / 2));
+      bc = { kind: "barcode", x: m + lead * mod, y: by, w: bars * mod, module: mod, barHeight, totalHeight, spec };
+      els.push(bc);
+    } else {
+      barcodeDropped = true;
+    }
+  }
+
+  // Fußzeile links unten
+  let footW = 0;
+  if (foot) {
+    footW = Math.min(bc ? bc.x + bc.w - m : innerW * 0.45, Math.ceil(foot.length * footH * CHAR) + 4);
+    els.push({ kind: "text", role: "foot", x: m, y: bottom - footH, w: Math.round(footW), h: footH, lines: 1, align: "L", bold: false, text: fitText(foot, footH, footW, 1).text });
+  }
+
+  // Rechte Spalte von unten nach oben: Pfand, Grundpreis, darüber der Preis
+  const colX = bc ? bc.x + bc.w + gap : m;
+  const colW = W - m - colX;
+  // Zeilen auf Höhe der Fußzeile dürfen diese nicht überdecken
+  const lowX = !bc && foot ? Math.max(colX, m + footW + gap) : colX;
+  let yb = bottom;
+  const lowLines: { role: string; text: string }[] = [];
+  if (d.deposit) lowLines.push({ role: "deposit", text: d.deposit });
+  if (d.basePrice) lowLines.push({ role: "base", text: d.basePrice });
+  for (const [i, ln] of lowLines.entries()) {
+    const x = i === 0 ? lowX : colX;
+    const w = W - m - x;
+    const h = fitFont(ln.text, smallH, w); // Grundpreis/Pfand nie abschneiden
+    const ty = yb - h;
+    els.push({ kind: "text", role: ln.role, x, y: ty, w, h, lines: 1, align: "R", bold: false, text: ln.text });
+    yb = ty - Math.round(gap * 0.5);
+  }
+  if (price) {
+    const avail = yb - y;
+    const byWidth = Math.floor(colW / (price.length * PRICE_CHAR));
+    const ph = clamp(Math.min(avail, byWidth, Math.round(130 * fs)), 18, 400);
+    const py = y + Math.max(0, Math.round((avail - ph) / 2));
+    els.push({ kind: "text", role: "price", x: colX, y: py, w: colW, h: ph, lines: 1, align: "R", bold: true, text: price });
+  }
+
+  return { W, H, els, barcodeDropped };
+}
+
+// ---------------------------------------------------------------- ZPL
+
 /** Steuerzeichen für ZPL entschärfen (^ und ~ sind Befehlszeichen). */
 function zplText(s: string | null | undefined) {
   return (s ?? "").replace(/[\^~\\]/g, " ").replace(/[\r\n]+/g, " ").trim();
 }
 
+function zplBarcode(b: BarcodeEl) {
+  const pre = `^FO${b.x},${b.y}^BY${b.module}`;
+  switch (b.spec.type) {
+    case "EAN13":
+      return `${pre}^BEN,${b.barHeight},Y,N^FD${b.spec.data.slice(0, 12)}^FS`;
+    case "EAN8":
+      return `${pre}^B8N,${b.barHeight},Y,N^FD${b.spec.data.slice(0, 7)}^FS`;
+    case "UPCA":
+      return `${pre}^BUN,${b.barHeight},Y,N,Y^FD${b.spec.data.slice(0, 11)}^FS`;
+    case "CODE128":
+      return `${pre}^BCN,${b.barHeight},Y,N,N^FD${zplText(b.spec.data)}^FS`;
+  }
+}
+
 /** Ein Etikett als ZPL. copies = Anzahl gleicher Etiketten. */
-export function buildZpl(d: LabelData, opt: LabelOptions = {}, copies = 1): string {
-  const ox = Math.round(opt.offsetX ?? 0);
-  const oy = Math.round(opt.offsetY ?? 0);
-  const { price, ph, priceY, baseY, depositY } = rightColumn(d);
-  const lines: string[] = [];
-  lines.push("^XA");
-  lines.push("^CI28"); // UTF-8 (Umlaute, €)
-  lines.push(`^PW${LABEL_W}`);
-  lines.push(`^LL${LABEL_H}`);
-  lines.push(`^LH${ox},${oy}`);
-  if (opt.darkness !== undefined && opt.darkness !== null) lines.push(`~SD${String(Math.max(0, Math.min(30, opt.darkness))).padStart(2, "0")}`);
-
-  // Artikelname, max. 2 Zeilen, volle Breite
-  lines.push(`^FO16,12^A0N,32,30^FB608,2,0,L^FD${zplText(d.name)}^FS`);
-  // Marke · Inhalt
-  const sub = [d.brand, d.content].filter(Boolean).map(zplText).join("  ·  ");
-  if (sub) lines.push(`^FO16,80^A0N,24,24^FB608,1,0,L^FD${sub}^FS`);
-  // Trennlinie
-  lines.push(`^FO16,110^GB608,2,2^FS`);
-
-  // Barcode links unten
-  const bc = barcodeSpec(d.ean);
-  if (bc) {
-    switch (bc.type) {
-      case "EAN13":
-        lines.push(`^FO28,124^BY2^BEN,64,Y,N^FD${bc.data.slice(0, 12)}^FS`);
-        break;
-      case "EAN8":
-        lines.push(`^FO28,124^BY2^B8N,64,Y,N^FD${bc.data.slice(0, 7)}^FS`);
-        break;
-      case "UPCA":
-        lines.push(`^FO28,124^BY2^BUN,64,Y,N,Y^FD${bc.data.slice(0, 11)}^FS`);
-        break;
-      case "CODE128":
-        lines.push(`^FO28,124^BY1^BCN,64,Y,N,N^FD${zplText(bc.data)}^FS`);
-        break;
+export function buildZpl(d: LabelData, f: LabelFormat, copies = 1): string {
+  const { W, H, els } = layoutLabel(d, f);
+  const lines: string[] = ["^XA", "^CI28", `^PW${W}`, `^LL${H}`, `^LH${Math.round(f.offsetX)},${Math.round(f.offsetY)}`];
+  lines.push(f.printer === "gk420t" ? "^MTT" : "^MTD"); // Thermotransfer bzw. Thermodirekt
+  lines.push(f.media === "continuous" ? "^MNN" : f.media === "mark" ? "^MNM" : "^MNY");
+  if (f.darkness !== null && f.darkness !== undefined) lines.push(`~SD${String(clamp(Math.round(f.darkness), 0, 30)).padStart(2, "0")}`);
+  for (const e of els) {
+    if (e.kind === "text") {
+      const w = Math.round(e.h * 0.9);
+      lines.push(`^FO${e.x},${e.y}^A0N,${e.h},${w}^FB${e.w},${e.lines},0,${e.align}^FD${zplText(e.text)}^FS`);
+    } else if (e.kind === "line") {
+      lines.push(`^FO${e.x},${e.y}^GB${e.w},${e.thick},${e.thick}^FS`);
+    } else {
+      lines.push(zplBarcode(e));
     }
   }
-
-  // Preis rechts groß
-  if (price) lines.push(`^FO236,${priceY}^A0N,${ph},${Math.round(ph * 0.9)}^FB388,1,0,R^FD${price}^FS`);
-  // Grundpreis direkt unter dem Preis (Pflicht nach PAngV)
-  if (d.basePrice) lines.push(`^FO236,${baseY}^A0N,26,24^FB388,1,0,R^FD${zplText(d.basePrice)}^FS`);
-  // Pfand wird gesondert ausgewiesen ("zzgl.")
-  if (d.deposit) lines.push(`^FO236,${depositY}^A0N,26,24^FB388,1,0,R^FD${zplText(d.deposit)}^FS`);
-
-  // Fußzeile links: Datum / Artikelnummer / Shop
-  const foot = [opt.showDate !== false ? d.date : null, d.articleNo ? `Art. ${d.articleNo}` : null, opt.shopName]
-    .filter(Boolean)
-    .map((s) => zplText(s as string))
-    .join("  ");
-  if (foot) lines.push(`^FO16,246^A0N,18,18^FB220,1,0,L^FD${foot}^FS`);
-
-  lines.push(`^PQ${Math.max(1, Math.min(999, Math.round(copies)))},0,1,N`);
+  lines.push(`^PQ${clamp(Math.round(copies), 1, 999)},0,1,N`);
   lines.push("^XZ");
   return lines.join("\n");
 }
+
+// ---------------------------------------------------------------- HTML
 
 function esc(s: string | null | undefined) {
   return (s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
 /**
- * HTML-Abbild des Etiketts. `unit` = CSS-Einheit pro Druckpunkt, z. B. "0.5px" für die Vorschau
- * oder "0.125mm" für den echten Druck über den Browser.
+ * HTML-Abbild des Etiketts. scalePx = Pixel pro Druckpunkt (Vorschau) oder null für echte mm (Druck).
  * `barcodeSvg` wird clientseitig mit JsBarcode erzeugt.
  */
-export function buildLabelHtml(d: LabelData, opt: LabelOptions, scalePx: number | null, barcodeSvg: string | null) {
-  // scalePx = Pixel pro Punkt; null => echte mm-Werte für den Druck
-  const u = (dots: number) => (scalePx === null ? `${dots / DOTS_PER_MM}mm` : `${dots * scalePx}px`);
-  const { price, ph, priceY, baseY, depositY } = rightColumn(d);
-  const sub = [d.brand, d.content].filter(Boolean).join("  ·  ");
-  const foot = [opt.showDate !== false ? d.date : null, d.articleNo ? `Art. ${d.articleNo}` : null, opt.shopName]
-    .filter(Boolean)
-    .join("  ");
-  const font = "font-family: Arial, Helvetica, sans-serif;";
-  return `
-<div style="position:relative;width:${u(LABEL_W)};height:${u(LABEL_H)};background:#fff;color:#000;overflow:hidden;${font}box-sizing:border-box;">
-  <div style="position:absolute;left:${u(16)};top:${u(10)};width:${u(608)};font-size:${u(30)};line-height:${u(32)};font-weight:700;max-height:${u(64)};overflow:hidden;">${esc(d.name)}</div>
-  ${sub ? `<div style="position:absolute;left:${u(16)};top:${u(80)};width:${u(608)};font-size:${u(22)};line-height:${u(24)};white-space:nowrap;overflow:hidden;">${esc(sub)}</div>` : ""}
-  <div style="position:absolute;left:${u(16)};top:${u(110)};width:${u(608)};height:${u(2)};background:#000;"></div>
-  ${barcodeSvg ? `<div style="position:absolute;left:${u(24)};top:${u(120)};width:${u(210)};height:${u(110)};">${barcodeSvg}</div>` : ""}
-  ${price ? `<div style="position:absolute;right:${u(16)};top:${u(priceY - 2)};width:${u(388)};text-align:right;font-size:${u(ph)};line-height:${u(ph)};font-weight:700;white-space:nowrap;letter-spacing:-0.02em;">${esc(price)}</div>` : ""}
-  ${d.basePrice ? `<div style="position:absolute;right:${u(16)};top:${u(baseY)};width:${u(388)};text-align:right;font-size:${u(24)};line-height:${u(26)};white-space:nowrap;">${esc(d.basePrice)}</div>` : ""}
-  ${d.deposit ? `<div style="position:absolute;right:${u(16)};top:${u(depositY)};width:${u(388)};text-align:right;font-size:${u(24)};line-height:${u(26)};white-space:nowrap;">${esc(d.deposit)}</div>` : ""}
-  ${foot ? `<div style="position:absolute;left:${u(16)};top:${u(246)};width:${u(220)};font-size:${u(17)};line-height:${u(20)};white-space:nowrap;overflow:hidden;">${esc(foot)}</div>` : ""}
-</div>`;
+export function buildLabelHtml(d: LabelData, f: LabelFormat, scalePx: number | null, barcodeSvg: string | null) {
+  const { W, H, els } = layoutLabel(d, f);
+  const u = (dots: number) => (scalePx === null ? `${(dots / DOTS_PER_MM).toFixed(3)}mm` : `${(dots * scalePx).toFixed(2)}px`);
+  const parts: string[] = [];
+  for (const e of els) {
+    if (e.kind === "text") {
+      const style = [
+        "position:absolute",
+        `left:${u(e.x)}`,
+        `top:${u(e.y)}`,
+        `width:${u(e.w)}`,
+        `font-size:${u(e.h * 0.95)}`,
+        `line-height:${u(e.h)}`,
+        `max-height:${u(e.h * e.lines)}`,
+        "overflow:hidden",
+        `text-align:${e.align === "R" ? "right" : "left"}`,
+        `font-weight:${e.bold ? 700 : 400}`,
+        e.lines === 1 ? "white-space:nowrap" : "",
+        e.role === "price" ? "letter-spacing:-0.02em" : "",
+      ].filter(Boolean);
+      parts.push(`<div style="${style.join(";")}">${esc(e.text)}</div>`);
+    } else if (e.kind === "line") {
+      parts.push(`<div style="position:absolute;left:${u(e.x)};top:${u(e.y)};width:${u(e.w)};height:${u(e.thick)};background:#000"></div>`);
+    } else if (barcodeSvg) {
+      const lead = e.spec.type === "EAN13" || e.spec.type === "UPCA" ? 10 * e.module : 0;
+      parts.push(`<div style="position:absolute;left:${u(e.x - lead)};top:${u(e.y)};width:${u(e.w + lead)};height:${u(e.totalHeight)}">${barcodeSvg}</div>`);
+    }
+  }
+  return `<div style="position:relative;width:${u(W)};height:${u(H)};background:#fff;color:#000;overflow:hidden;font-family:Arial,Helvetica,sans-serif;box-sizing:border-box;">${parts.join("")}</div>`;
 }

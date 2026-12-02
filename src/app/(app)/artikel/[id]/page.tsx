@@ -6,7 +6,7 @@ import { getSettings } from "@/lib/settings";
 import { requireUser } from "@/lib/auth";
 import { priceInfo, toNum, unitLabel } from "@/lib/calc";
 import { fmtDate, fmtDateTime, fmtEur, fmtNum, fmtPct, todayBerlin } from "@/lib/format";
-import { basePriceText, depositText, labelDataFor, labelOptionsFrom, shortDateBerlin } from "@/lib/labeldata";
+import { basePriceText, depositText, labelDataFor, labelFormatsFrom, shortDateBerlin } from "@/lib/labeldata";
 import LabelPrinter from "@/components/LabelPrinter";
 import BatchForm from "@/components/BatchForm";
 import MhdBadge from "@/components/MhdBadge";
@@ -37,7 +37,7 @@ export default async function ArtikelDetail({
   const deposit = depositText(a.depositAmount);
   const warnDays = a.mhdWarnDays ?? settings.defaultWarnDays;
   const labelData = labelDataFor({ ...a, brandName: row.brandName }, shortDateBerlin());
-  const labelOpts = labelOptionsFrom(settings);
+  const labelFormats = labelFormatsFrom(settings);
   const needsLabel = vk !== null && (!a.labelPrintedAt || (a.priceChangedAt && a.priceChangedAt > a.labelPrintedAt));
 
   return (
@@ -110,12 +110,12 @@ export default async function ArtikelDetail({
 
         {/* Etikett */}
         <div className="card">
-          <h2 className="h2 mb-1">Regaletikett</h2>
+          <h2 className="h2 mb-1">Etikett</h2>
           <p className="mb-3 text-xs text-gray-500">
-            80 × 34 mm · zuletzt gedruckt: {fmtDateTime(a.labelPrintedAt)}
+            Zuletzt gedruckt: {fmtDateTime(a.labelPrintedAt)}
             {needsLabel && <span className="badge ml-1 bg-amber-100 text-amber-800">neu drucken</span>}
           </p>
-          <LabelPrinter items={[{ id: a.id, data: labelData, copies: 1 }]} options={labelOpts} />
+          <LabelPrinter items={[{ id: a.id, data: labelData, copies: 1 }]} formats={labelFormats} />
         </div>
       </div>
 

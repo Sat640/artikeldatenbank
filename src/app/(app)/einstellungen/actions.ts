@@ -2,33 +2,42 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
-import { saveSettings } from "@/lib/settings";
+import { getSettings, sanitizeFormat, saveSettings, type StoredFormat } from "@/lib/settings";
 
 export type SState = { error?: string; ok?: string };
 
 export async function saveSettingsAction(_p: SState, f: FormData): Promise<SState> {
   await requireAdmin();
   const s = (k: string) => String(f.get(k) ?? "").trim();
-  const int = (k: string, min: number, max: number) => {
-    const n = Number(s(k) || 0);
-    return Number.isInteger(n) && n >= min && n <= max ? String(n) : null;
-  };
-  const warn = int("defaultWarnDays", 0, 365);
-  const ox = int("labelOffsetX", -200, 200);
-  const oy = int("labelOffsetY", -200, 200);
-  if (warn === null) return { error: "Warnfrist: ganze Zahl 0–365." };
-  if (ox === null || oy === null) return { error: "Versatz: ganze Zahl zwischen -200 und 200 Punkten." };
-  const dk = s("labelDarkness");
-  if (dk && (!Number.isInteger(Number(dk)) || Number(dk) < 0 || Number(dk) > 30)) return { error: "Druckdunkelheit: 0–30 oder leer." };
+  const warn = Number(s("defaultWarnDays") || 0);
+  if (!Number.isInteger(warn) || warn < 0 || warn > 365) return { error: "MHD-Warnung: ganze Zahl von 0 bis 365." };
+
+  let incoming: Partial<StoredFormat>[];
+  try {
+    incoming = JSON.parse(s("labelFormats") || "[]");
+    if (!Array.isArray(incoming)) throw new Error();
+  } catch {
+    return { error: "Etikettenformate konnten nicht gelesen werden." };
+  }
+  for (const fm of incoming) {
+    const w = Number(fm.widthMm);
+    const h = Number(fm.heightMm);
+    if (!(w >= 20 && w <= 104)) return { error: `${fm.name ?? "Etikett"}: Breite muss zwischen 20 und 104 mm liegen.` };
+    if (!(h >= 10 && h <= 150)) return { error: `${fm.name ?? "Etikett"}: Höhe muss zwischen 10 und 150 mm liegen.` };
+    if (fm.darkness !== null && fm.darkness !== undefined && !(fm.darkness >= 0 && fm.darkness <= 30))
+      return { error: `${fm.name ?? "Etikett"}: Druckdunkelheit 0–30 oder leer.` };
+    if (Math.abs(Number(fm.offsetX ?? 0)) > 200 || Math.abs(Number(fm.offsetY ?? 0)) > 200)
+      return { error: `${fm.name ?? "Etikett"}: Versatz zwischen -200 und 200 Punkten.` };
+  }
+  const current = await getSettings();
+  const formats = current.labelFormats.map((d) => sanitizeFormat(incoming.find((x) => x?.id === d.id), d));
 
   await saveSettings({
     shopName: s("shopName").slice(0, 60),
-    defaultWarnDays: warn,
-    labelOffsetX: ox,
-    labelOffsetY: oy,
-    labelDarkness: dk,
+    defaultWarnDays: String(warn),
     labelShowDate: f.get("labelShowDate") ? "1" : "0",
     labelShowShop: f.get("labelShowShop") ? "1" : "0",
+    labelFormats: JSON.stringify(formats),
   });
   revalidatePath("/", "layout");
   return { ok: "Einstellungen gespeichert." };
