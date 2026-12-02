@@ -129,7 +129,8 @@ Die Testkasse gibt es auch als eigenes Windows-Programm. Es arbeitet mit einer e
   - Scannen oder EAN eintippen, dann Enter.
   - `3` + **Menge**, dann Artikel: 3 Stück. Eine angetippte Zeile im Warenkorb bekommt mit Zahl + **Menge** die neue Menge.
   - `20` + **BAR**: 20 € gegeben, das Rückgeld wird angezeigt, Enter schließt ab.
-- **Einstellungen** bündeln alles Wichtige: Z-Bericht (X-Vorschau und Abschluss), Bonhistorie, Schnelltasten, Kassierer & Bon (inkl. automatischem Bondruck), Server und Datenbank.
+- **Einstellungen** bündeln alles Wichtige: Z-Bericht (X-Vorschau und Abschluss), Bonhistorie, Schnelltasten, Bon-Layout, Z-Bericht-Layout, Kassierer & Bon (inkl. automatischem Bondruck), Server und Datenbank.
+- **Bon-Layout und Z-Bericht-Layout:** Der Aufbau von Bon und Z-Bericht besteht aus Bausteinen von oben nach unten (z. B. Ladenname, Freitext für Adresse/Telefon, Artikel, Summe, Zahlung, MwSt-Tabelle, Trennlinien). Bausteine lassen sich verschieben, bearbeiten (Text, Überschrift, Ausrichtung, Größe, Fett), löschen und neu hinzufügen; rechts gibt es eine Live-Vorschau. Der Kasten „TESTKASSE – kein gültiger Beleg“ ist Pflicht und kann nur verschoben, nicht gelöscht werden.
 - Die Artikel (EAN, Name, Marke, VK brutto, MwSt, Pfand) werden von der Website geholt: beim Start, alle 5 Minuten und per „Jetzt synchronisieren“. Ohne Internet wird mit dem letzten Stand weitergearbeitet.
 - Verkäufe und Z-Berichte bleiben auf dem PC. Das Programm schreibt nichts in die Artikeldatenbank zurück.
 - Bons und Z-Berichte werden über den Windows-Druckdialog gedruckt (80 mm).
@@ -145,7 +146,7 @@ Der Installer wird bei jeder Änderung an `kasse-app/` neu gebaut. Über **Actio
 
 **Neue Version installieren (Update):** Das Programm aktualisiert sich nicht selbst.
 
-1. Wie oben den Installer aus dem **neuesten** Lauf herunterladen. Das ist der oberste Eintrag in der Liste; der Dateiname enthält die Versionsnummer, z. B. `Testkasse_0.2.0_x64-setup.exe`.
+1. Wie oben den Installer aus dem **neuesten** Lauf herunterladen. Das ist der oberste Eintrag in der Liste; der Dateiname enthält die Versionsnummer, z. B. `Testkasse_0.3.0_x64-setup.exe`.
 2. Die Testkasse schließen und den neuen Installer starten. Er ersetzt die alte Version. Vorher deinstallieren ist nicht nötig.
 3. Verkäufe, Z-Berichte, Schnelltasten und Einstellungen bleiben erhalten, weil sie getrennt vom Programm gespeichert sind.
 4. Die installierte Version steht unten auf dem Startbildschirm („Testkasse Version …“).

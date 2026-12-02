@@ -1,11 +1,21 @@
 import { ChevronLeft, Eye, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { PAYMENT_LABEL, fmtCents, type Receipt } from "@shared/kasse";
-import { fmtDateTimeDe, printDocument, receiptHtml } from "@shared/kassedruck";
+import { fmtDateTimeDe, printDocument, receiptHtml, type LayoutBlock } from "@shared/kassedruck";
 import { deleteAllSales, deleteSale, getReceipt, listSales, type SaleListRow } from "../lib/store";
 import BonPreview from "./BonPreview";
 
-export default function VerkaeufeView({ shopName, active, onOpenZ }: { shopName: string; active: boolean; onOpenZ: (id: number) => void }) {
+export default function VerkaeufeView({
+  shopName,
+  layout,
+  active,
+  onOpenZ,
+}: {
+  shopName: string;
+  layout: LayoutBlock[];
+  active: boolean;
+  onOpenZ: (id: number) => void;
+}) {
   const [rows, setRows] = useState<SaleListRow[]>([]);
   const [detail, setDetail] = useState<Receipt | null>(null);
   const [withZ, setWithZ] = useState(false);
@@ -41,7 +51,7 @@ export default function VerkaeufeView({ shopName, active, onOpenZ }: { shopName:
           </button>
           <h1 className="h1">Bon-Nr. {detail.no}</h1>
         </div>
-        <BonPreview doc={printDocument(`Bon ${detail.no}`, receiptHtml(detail, shopName))} title={`Bon ${detail.no}`} printLabel="Bon drucken">
+        <BonPreview doc={printDocument(`Bon ${detail.no}`, receiptHtml(detail, shopName, layout))} title={`Bon ${detail.no}`} printLabel="Bon drucken">
           <button type="button" className="btn text-red-600" onClick={() => remove(detail.no)}>
             <Trash2 size={15} /> Verkauf löschen
           </button>

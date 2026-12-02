@@ -1,7 +1,6 @@
 import { Settings as SettingsIcon, ShoppingCart } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fmtDateTimeDe } from "@shared/kassedruck";
-import Banner from "./components/Banner";
 import DatenbankView from "./components/DatenbankView";
 import EinstellungenView, { type Section } from "./components/EinstellungenView";
 import KasseView, { type SyncStatus } from "./components/KasseView";
@@ -102,7 +101,6 @@ export default function App() {
 
   return (
     <div className="flex h-full flex-col">
-      <Banner />
       <div className="min-h-0 flex-1">
         {screen === "start" && (
           <StartView onOpen={(t) => setScreen(t)} serverHint={serverHint} serverWarn={!configured || (syncStatus !== null && syncStatus.type !== "ok")} dbHint={`${count} Artikel lokal`} />
@@ -117,6 +115,7 @@ export default function App() {
             onCashier={(c) => save({ cashier: c })}
             shopName={settings.shopName}
             autoPrint={settings.autoPrint}
+            receiptLayout={settings.receiptLayout}
             articleCount={count}
             dataVersion={dataVersion}
             syncing={syncing}

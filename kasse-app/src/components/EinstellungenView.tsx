@@ -1,7 +1,10 @@
-import { Database, FileChartColumn, LayoutGrid, ReceiptText, Server, ShoppingCart, UserCog, type LucideIcon } from "lucide-react";
+import { Database, FileChartColumn, FileText, LayoutGrid, ReceiptText, ScrollText, Server, ShoppingCart, UserCog, type LucideIcon } from "lucide-react";
+import { useCallback } from "react";
+import type { LayoutBlock } from "@shared/kassedruck";
 import type { Settings } from "../lib/store";
 import AllgemeinView from "./AllgemeinView";
 import DatenbankView from "./DatenbankView";
+import LayoutEditor from "./LayoutEditor";
 import type { SyncStatus } from "./KasseView";
 import SchnelltastenView from "./SchnelltastenView";
 import ScreenHeader from "./ScreenHeader";
@@ -9,12 +12,14 @@ import ServerView from "./ServerView";
 import VerkaeufeView from "./VerkaeufeView";
 import ZBerichtView from "./ZBerichtView";
 
-export type Section = "z" | "bons" | "schnelltasten" | "allgemein" | "server" | "datenbank";
+export type Section = "z" | "bons" | "schnelltasten" | "bonLayout" | "zLayout" | "allgemein" | "server" | "datenbank";
 
 const SECTIONS: { id: Section; label: string; icon: LucideIcon; hint: string }[] = [
   { id: "z", label: "Z-Bericht", icon: FileChartColumn, hint: "X-Vorschau, Tagesabschluss" },
   { id: "bons", label: "Bonhistorie", icon: ReceiptText, hint: "Alle Bons, drucken, löschen" },
   { id: "schnelltasten", label: "Schnelltasten", icon: LayoutGrid, hint: "Buttons auf der Kasse" },
+  { id: "bonLayout", label: "Bon-Layout", icon: ScrollText, hint: "Aufbau des Kassenbons" },
+  { id: "zLayout", label: "Z-Bericht-Layout", icon: FileText, hint: "Aufbau des Z-Berichts" },
   { id: "allgemein", label: "Kassierer & Bon", icon: UserCog, hint: "Kassierer, Ladenname, Druck" },
   { id: "server", label: "Server", icon: Server, hint: "Verbindung & Synchronisierung" },
   { id: "datenbank", label: "Datenbank", icon: Database, hint: "Artikel & Kennzahlen" },
@@ -55,6 +60,8 @@ export default function EinstellungenView({
   onHome: () => void;
   onKasse: () => void;
 }) {
+  const saveBon = useCallback((l: LayoutBlock[]) => onSaveSettings({ receiptLayout: JSON.stringify(l) }), [onSaveSettings]);
+  const saveZ = useCallback((l: LayoutBlock[]) => onSaveSettings({ zLayout: JSON.stringify(l) }), [onSaveSettings]);
   return (
     <div className="flex h-full flex-col">
       <ScreenHeader title="Einstellungen" onHome={onHome}>
@@ -85,12 +92,24 @@ export default function EinstellungenView({
           })}
         </nav>
         <main className="min-w-0 flex-1 overflow-y-auto p-5">
-          {section === "z" && <ZBerichtView shopName={settings.shopName} cashier={settings.cashier} active openId={openZ} onOpened={onOpenedZ} />}
-          {section === "bons" && <VerkaeufeView shopName={settings.shopName} active onOpenZ={onOpenZ} />}
+          {section === "z" && <ZBerichtView shopName={settings.shopName} layout={settings.zLayout} cashier={settings.cashier} active openId={openZ} onOpened={onOpenedZ} />}
+          {section === "bons" && <VerkaeufeView shopName={settings.shopName} layout={settings.receiptLayout} active onOpenZ={onOpenZ} />}
           {section === "schnelltasten" && (
             <>
               <h1 className="h1 mb-4">Schnelltasten</h1>
               <SchnelltastenView onChanged={onDataChanged} />
+            </>
+          )}
+          {section === "bonLayout" && (
+            <>
+              <h1 className="h1 mb-4">Bon-Layout</h1>
+              <LayoutEditor kind="bon" layout={settings.receiptLayout} shopName={settings.shopName} onSave={saveBon} />
+            </>
+          )}
+          {section === "zLayout" && (
+            <>
+              <h1 className="h1 mb-4">Z-Bericht-Layout</h1>
+              <LayoutEditor kind="z" layout={settings.zLayout} shopName={settings.shopName} onSave={saveZ} />
             </>
           )}
           {section === "allgemein" && (

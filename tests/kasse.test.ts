@@ -19,7 +19,7 @@ import {
   type SaleLine,
   type ZSale,
 } from "../src/lib/kasse";
-import { escapeHtml, receiptHtml, zReportHtml } from "../src/lib/kassedruck";
+import { DEFAULT_LAYOUTS, escapeHtml, parseLayout, receiptHtml, sanitizeLayout, zReportHtml } from "../src/lib/kassedruck";
 import { bearerToken, keysMatch } from "../src/lib/apikey";
 
 const cola: KasseArticle = { id: 1, ean: "4000000000017", name: "Cola 0,5 l", brand: null, price: 129, deposit: 25, vatRate: 19 };
@@ -238,4 +238,64 @@ test("API-Schlüssel: Bearer-Header und Vergleich", () => {
   assert.equal(keysMatch("geheim", "geheim2"), false);
   assert.equal(keysMatch(null, "geheim"), false);
   assert.equal(keysMatch("x", undefined), false);
+});
+
+const bon = {
+  no: 7,
+  createdAt: "2026-12-01T09:00:00Z",
+  cashier: "Anna",
+  payment: "bar" as const,
+  given: 1000,
+  change: 692,
+  lines: [line(cola, 2)],
+};
+
+test("Bon-Layout: Bausteine löschen, hinzufügen, verschieben und bearbeiten", () => {
+  const layout = [
+    { id: "t1", type: "text", text: "Hauptstr. 1\n12345 Musterstadt", align: "mitte" as const, bold: true },
+    { id: "s", type: "summe", text: "ZU ZAHLEN" },
+    { id: "p", type: "positionen" },
+    { id: "x", type: "gibtEsNicht" },
+  ];
+  const html = receiptHtml(bon, "Laden", layout);
+  // Testkassen-Hinweis wird immer oben eingefügt, auch wenn er fehlt
+  assert.match(html, /^<div class="bon">\n<div class="test">TESTKASSE – kein gültiger Beleg/);
+  assert.match(html, /Hauptstr\. 1\n12345 Musterstadt/);
+  assert.match(html, /text-align:center/);
+  assert.match(html, /ZU ZAHLEN/);
+  assert.doesNotMatch(html, /SUMME/);
+  // Reihenfolge: Summe vor den Positionen
+  assert.ok(html.indexOf("ZU ZAHLEN") < html.indexOf("Cola 0,5 l"));
+  // gelöschte Bausteine erscheinen nicht
+  assert.doesNotMatch(html, /Kassierer: Anna/);
+  assert.doesNotMatch(html, /Rückgeld/);
+  assert.doesNotMatch(html, /Laden/);
+});
+
+test("Layout: Freitext wird HTML-sicher ausgegeben, Standard entspricht bisherigem Bon", () => {
+  const html = receiptHtml(bon, "Laden", [{ id: "a", type: "text", text: "<b>x</b>" }]);
+  assert.match(html, /&lt;b&gt;x&lt;\/b&gt;/);
+  const std = receiptHtml(bon, "Laden");
+  for (const part of ["Laden", "Bon-Nr. 7", "Kassierer: Anna", "SUMME", "Rückgeld", "MwSt", "Kein Kassenbeleg"]) assert.ok(std.includes(part), part);
+});
+
+test("Layout prüfen: Testkassen-Hinweis ist Pflicht und nur einmal vorhanden", () => {
+  const l = sanitizeLayout([{ id: "a", type: "linie" }, { id: "t", type: "testHinweis", text: "weg" }, { id: "t2", type: "testHinweis" }], "bon");
+  assert.deepEqual(l.map((x) => x.type), ["linie", "testHinweis"]);
+  assert.equal(l[1].text, undefined);
+  assert.deepEqual(parseLayout("kaputt", "z"), DEFAULT_LAYOUTS.z);
+  assert.equal(parseLayout("[]", "z")[0].type, "testHinweis");
+  // Bausteine des Z-Berichts gibt es auf dem Bon nicht
+  assert.deepEqual(sanitizeLayout([{ id: "z", type: "topArtikel" }], "bon").map((x) => x.type), ["testHinweis"]);
+});
+
+test("Z-Bericht-Layout: eigene Überschriften und Reihenfolge", () => {
+  const z = buildZSummary(sales, { zNo: 3, createdAt: "2026-12-01T12:00:00Z", createdBy: "A", periodFrom: null, periodTo: "2026-12-01T12:00:00Z" });
+  const html = zReportHtml(z, "Laden", [
+    { id: "t", type: "topArtikel", text: "Renner" },
+    { id: "u", type: "umsatz" },
+  ]);
+  assert.match(html, /TESTKASSE – kein gültiger Beleg/);
+  assert.ok(html.indexOf("Renner") < html.indexOf("UMSATZ BRUTTO"));
+  assert.doesNotMatch(html, /Zahlarten/);
 });

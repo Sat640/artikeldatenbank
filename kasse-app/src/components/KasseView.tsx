@@ -30,7 +30,7 @@ import {
   type Receipt,
   type SaleLine,
 } from "@shared/kasse";
-import { printDocument, printHtml, receiptHtml } from "@shared/kassedruck";
+import { printDocument, printHtml, receiptHtml, type LayoutBlock } from "@shared/kassedruck";
 import { completeSale, hotkeysWithArticles, lookupByEan, searchArticles, type HotkeyColor, type HotkeyWithArticle } from "../lib/store";
 import { fmtClock, fmtDay, useNow } from "../lib/useNow";
 import BonPreview from "./BonPreview";
@@ -77,6 +77,7 @@ export default function KasseView({
   onCashier,
   shopName,
   autoPrint,
+  receiptLayout,
   articleCount,
   dataVersion,
   syncing,
@@ -92,6 +93,7 @@ export default function KasseView({
   onCashier: (c: string) => void;
   shopName: string;
   autoPrint: boolean;
+  receiptLayout: LayoutBlock[];
   articleCount: number;
   dataVersion: number;
   syncing: boolean;
@@ -232,7 +234,7 @@ export default function KasseView({
         setInput("");
         setSelected(null);
         setMsg(null);
-        if (autoPrint) printHtml(printDocument(`Bon ${r.receipt.no}`, receiptHtml(r.receipt, shopName)));
+        if (autoPrint) printHtml(printDocument(`Bon ${r.receipt.no}`, receiptHtml(r.receipt, shopName, receiptLayout)));
       }
     } catch (e) {
       setMsg({ type: "err", text: `Abschluss fehlgeschlagen: ${String(e)}` });
@@ -495,7 +497,7 @@ export default function KasseView({
                   <p className="text-xs text-gray-500">Oder einfach den nächsten Artikel scannen bzw. eine Schnelltaste drücken.</p>
                 </div>
                 <div className="card">
-                  <BonPreview doc={printDocument(`Bon ${receipt.no}`, receiptHtml(receipt, shopName))} title={`Bon ${receipt.no}`} printLabel="Bon drucken" />
+                  <BonPreview doc={printDocument(`Bon ${receipt.no}`, receiptHtml(receipt, shopName, receiptLayout))} title={`Bon ${receipt.no}`} printLabel="Bon drucken" />
                 </div>
               </div>
             )}

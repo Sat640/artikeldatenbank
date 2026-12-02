@@ -17,6 +17,7 @@ import {
   type ZSale,
   type ZSummary,
 } from "@shared/kasse";
+import { parseLayout, type LayoutBlock } from "@shared/kassedruck";
 import { batch, ref, select, type Stmt } from "./db";
 
 // ---------------------------------------------------------------- Einstellungen
@@ -29,6 +30,8 @@ export type Settings = {
   shopName: string; // Ladenname auf dem Bon (eigene Angabe, sonst von der Website)
   shopNameOverride: string;
   autoPrint: boolean; // Bon nach dem Abschluss automatisch drucken
+  receiptLayout: LayoutBlock[]; // Aufbau des Bons
+  zLayout: LayoutBlock[]; // Aufbau des Z-Berichts
   lastSync: string | null;
   lastSyncError: string | null;
 };
@@ -42,6 +45,8 @@ export type SettingKey =
   | "shopNameOverride"
   | "autoPrint"
   | "hotkeys"
+  | "receiptLayout"
+  | "zLayout"
   | "lastSync"
   | "lastSyncError";
 
@@ -64,6 +69,8 @@ export async function getSettings(): Promise<Settings> {
     shopName: m.get("shopNameOverride") || m.get("shopName") || DEFAULT_SHOP,
     shopNameOverride: m.get("shopNameOverride") ?? "",
     autoPrint: m.get("autoPrint") === "1",
+    receiptLayout: parseLayout(m.get("receiptLayout"), "bon"),
+    zLayout: parseLayout(m.get("zLayout"), "z"),
     lastSync: m.get("lastSync") ?? null,
     lastSyncError: m.get("lastSyncError") || null,
   };

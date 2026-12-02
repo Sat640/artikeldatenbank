@@ -1,18 +1,20 @@
 import { ChevronLeft, Eye, FileCheck2, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { fmtCents, parseZSummary, type ZSummary } from "@shared/kasse";
-import { fmtDateTimeDe, printDocument, zReportHtml } from "@shared/kassedruck";
+import { fmtDateTimeDe, printDocument, zReportHtml, type LayoutBlock } from "@shared/kassedruck";
 import { createZReport, deleteZReport, getZReport, listZReports, xPreview, type ZRow } from "../lib/store";
 import BonPreview from "./BonPreview";
 
 export default function ZBerichtView({
   shopName,
+  layout,
   cashier,
   active,
   openId,
   onOpened,
 }: {
   shopName: string;
+  layout: LayoutBlock[];
   cashier: string;
   active: boolean;
   openId: number | null;
@@ -80,7 +82,7 @@ export default function ZBerichtView({
         </div>
         {detail.neu && <p className="alert-ok">Z-Bericht erstellt. Alle offenen Verkäufe sind damit abgeschlossen.</p>}
         {detail.z ? (
-          <BonPreview doc={printDocument(`Z-Bericht ${detail.id}`, zReportHtml(detail.z, shopName))} title={`Z-Bericht ${detail.id}`} printLabel="Z-Bericht drucken">
+          <BonPreview doc={printDocument(`Z-Bericht ${detail.id}`, zReportHtml(detail.z, shopName, layout))} title={`Z-Bericht ${detail.id}`} printLabel="Z-Bericht drucken">
             <button type="button" className="btn text-red-600" onClick={() => remove(detail.id)}>
               <Trash2 size={15} /> Z-Bericht löschen
             </button>
@@ -111,7 +113,7 @@ export default function ZBerichtView({
           </button>
           {x && x.receiptCount === 0 && <p className="alert-info">Keine offenen Verkäufe seit dem letzten Z-Bericht.</p>}
         </div>
-        <div className="card">{x && <BonPreview doc={printDocument("X-Bericht", zReportHtml(x, shopName))} title="X-Bericht" printLabel="X-Bericht drucken" />}</div>
+        <div className="card">{x && <BonPreview doc={printDocument("X-Bericht", zReportHtml(x, shopName, layout))} title="X-Bericht" printLabel="X-Bericht drucken" />}</div>
       </div>
 
       <div className="card overflow-x-auto p-0 sm:p-0">
