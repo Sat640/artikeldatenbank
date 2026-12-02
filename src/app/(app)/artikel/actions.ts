@@ -173,7 +173,8 @@ export async function saveArticle(_prev: FormState, f: FormData): Promise<FormSt
 
   revalidatePath("/artikel");
   revalidatePath("/");
-  redirect(`/artikel/${articleId}?gespeichert=1`);
+  // Neuer Artikel: Detailseite fragt, ob das Etikett gleich gedruckt werden soll
+  redirect(`/artikel/${articleId}?gespeichert=1${id ? "" : "&neu=1"}`);
 }
 
 export async function deleteArticle(f: FormData) {

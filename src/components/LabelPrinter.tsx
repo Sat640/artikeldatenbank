@@ -97,7 +97,7 @@ export function FormatSwitch({ formats, value, onChange }: { formats: LabelForma
   );
 }
 
-function browserPrint(items: LabelItem[], format: LabelFormat) {
+export function browserPrint(items: LabelItem[], format: LabelFormat) {
   const pages: string[] = [];
   for (const it of items) {
     const html = buildLabelHtml(it.data, format, null, barcodeSvg(it.data.ean));

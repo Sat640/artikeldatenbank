@@ -8,6 +8,7 @@ import { priceInfo, toNum, unitLabel } from "@/lib/calc";
 import { fmtDate, fmtDateTime, fmtEur, fmtNum, fmtPct, todayBerlin } from "@/lib/format";
 import { basePriceText, depositText, labelDataFor, labelFormatsFrom, shortDateBerlin } from "@/lib/labeldata";
 import LabelPrinter from "@/components/LabelPrinter";
+import PrintAfterCreate from "@/components/PrintAfterCreate";
 import BatchForm from "@/components/BatchForm";
 import MhdBadge from "@/components/MhdBadge";
 import ConfirmButton from "@/components/ConfirmButton";
@@ -18,7 +19,7 @@ export default async function ArtikelDetail({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ gespeichert?: string }>;
+  searchParams: Promise<{ gespeichert?: string; neu?: string }>;
 }) {
   const user = await requireUser();
   const id = Number((await params).id);
@@ -43,6 +44,7 @@ export default async function ArtikelDetail({
   return (
     <div className="space-y-5">
       {sp.gespeichert && <p className="alert-ok">Gespeichert.</p>}
+      {sp.neu && vk !== null && <PrintAfterCreate item={{ id: a.id, data: labelData, copies: 1 }} formats={labelFormats} />}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Link href="/artikel" className="inline-flex items-center gap-1 text-sm text-gray-500 hover:underline"><ChevronLeft size={15} /> Artikel</Link>
