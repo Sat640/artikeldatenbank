@@ -23,6 +23,7 @@ Artikelverwaltung für den Laden mit **EAN-Scan**, **Preis- und Margenkalkulatio
 - **Automatische Produktbilder:**
   - Zuerst wird per EAN gesucht: in Open Food/Beauty/Products Facts und UPCitemdb sowie (mit `SERPER_API_KEY`) in der Google-Bildersuche.
   - Alle Treffer werden nach Passgenauigkeit sortiert (EAN, Marke, Name, Menge, Bildgröße).
+  - Die Google-Suche wird höchstens **2× pro Artikel** genutzt, und nur, wenn die kostenlosen Datenbanken nichts Passendes liefern.
   - Sobald Name, Marke und Menge eingetragen sind, wird erneut gesucht. Ein automatisch gewähltes Bild wird dann durch den passenderen Treffer ersetzt. Selbst gewählte Bilder bleiben unangetastet.
   - Bilder werden im Browser aufbereitet: einfarbiger Hintergrund wird entfernt (transparent), das Produkt zugeschnitten und quadratisch in 400–1000 px als WebP gespeichert.
   - Weitere Vorschläge sind anklickbar. Eigene Fotos werden genauso aufbereitet.

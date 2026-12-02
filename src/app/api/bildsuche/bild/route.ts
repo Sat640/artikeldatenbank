@@ -9,6 +9,9 @@ import { getCurrentUser } from "@/lib/auth";
  */
 const MAX_BYTES = 8 * 1024 * 1024;
 
+/** Vercel: genug Zeit für langsame Bildserver */
+export const maxDuration = 30;
+
 function isPrivateIp(ip: string) {
   if (isIP(ip) === 6) {
     const v = ip.toLowerCase();
@@ -44,7 +47,7 @@ export async function GET(req: Request) {
   }
 
   const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), 10000);
+  const t = setTimeout(() => ctrl.abort(), 25000); // manche Bildserver (z. B. Open Food Facts) sind zeitweise langsam
   try {
     let res: Response | null = null;
     for (let hop = 0; hop < 4; hop++) {

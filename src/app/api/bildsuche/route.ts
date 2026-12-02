@@ -15,10 +15,13 @@ import {
 /**
  * Sucht Produktbilder und sortiert sie nach Passgenauigkeit:
  * 1. Produktdatenbanken per EAN (exakter Treffer)
- * 2. Websuche (Google über Serper bzw. Brave) per EAN und per Marke + Name + Menge
- * 3. Produktdatenbanken per Marke + Name
+ * 2. Produktdatenbanken per Marke + Name
+ * 3. nur wenn nötig und erlaubt (web=1): eine Websuche (Google über Serper bzw. Brave)
  * GET /api/bildsuche?ean=...&name=...&brand=...&menge=...
  */
+/** Vercel: mehrere Datenbanken nacheinander abfragen kann dauern */
+export const maxDuration = 60;
+
 export async function GET(req: Request) {
   if (!(await getCurrentUser())) return NextResponse.json({ error: "Nicht angemeldet" }, { status: 401 });
   const sp = new URL(req.url).searchParams;
@@ -29,6 +32,7 @@ export async function GET(req: Request) {
   const hasEan = /^\d{8,14}$/.test(ean);
   const want = { ean: hasEan ? ean : "", name, brand, quantity: menge };
   const provider = webSearchProvider();
+  const allowWeb = sp.get("web") === "1";
 
   const byUrl = new Map<string, ImageCandidate>();
   const push = (c: ImageCandidate) => {
@@ -36,7 +40,9 @@ export async function GET(req: Request) {
     if (!old || old.score < c.score) byUrl.set(c.url, c);
   };
 
-  const fullQuery = [brand, name, menge].filter(Boolean).join(" ");
+  // Marke nicht doppelt suchen, wenn sie schon im Namen steht
+  const brandPart = brand && !name.toLowerCase().includes(brand.toLowerCase()) ? brand : "";
+  const fullQuery = [brandPart, name, menge].filter(Boolean).join(" ");
   const tasks: Promise<void>[] = [];
 
   // 1) Produktdatenbanken per EAN
@@ -51,32 +57,12 @@ export async function GET(req: Request) {
     );
   }
 
-  // 2) Websuche per EAN und per Marke + Name + Menge
-  if (provider) {
-    const queries = [...new Set([hasEan ? ean : "", name.length >= 2 ? fullQuery : ""].filter(Boolean))];
-    for (const q of queries) {
-      tasks.push(
-        webImageSearch(q).then((imgs) => {
-          for (const img of imgs) {
-            push({
-              url: img.url,
-              thumb: img.thumb,
-              source: `${img.provider}: ${img.domain || "Web"}`,
-              title: img.title,
-              score: scoreWebImage(img, want) + (q === ean ? 10 : 0),
-            });
-          }
-        }),
-      );
-    }
-  }
-
   // 3) Produktdatenbanken per Name (stufenweise, weil die Suche alle Wörter mit UND verknüpft)
   if (name.length >= 2) {
     tasks.push(
       (async () => {
         const simpleName = name.replace(/[\d.,%]+/g, " ").replace(/\s+/g, " ").trim();
-        const variants = [...new Set([fullQuery, [brand, name].filter(Boolean).join(" "), [brand, simpleName].filter(Boolean).join(" ")].filter((q) => q.length >= 3))];
+        const variants = [...new Set([fullQuery, [brandPart, name].filter(Boolean).join(" "), [brandPart, simpleName].filter(Boolean).join(" ")].filter((q) => q.length >= 3))];
         let found = 0;
         for (const query of variants) {
           for (const h of await offSearch(query)) {
@@ -93,6 +79,27 @@ export async function GET(req: Request) {
   }
 
   await Promise.all(tasks);
+
+  // 2) Websuche (kostet Suchanfragen): höchstens 1 Anfrage pro Aufruf, nur wenn erlaubt (web=1)
+  //    und die kostenlosen Datenbanken nichts gut Passendes geliefert haben.
+  let webUsed = 0;
+  const goodFree = [...byUrl.values()].some((c) => c.score >= 60);
+  if (provider && allowWeb && !goodFree) {
+    const q = name.length >= 2 ? fullQuery : hasEan ? ean : "";
+    if (q) {
+      webUsed = 1;
+      for (const img of await webImageSearch(q)) {
+        push({
+          url: img.url,
+          thumb: img.thumb,
+          source: `${img.provider}: ${img.domain || "Web"}`,
+          title: img.title,
+          score: scoreWebImage(img, want) + (q === ean ? 10 : 0),
+        });
+      }
+    }
+  }
+
   const candidates = [...byUrl.values()].sort((a, b) => b.score - a.score).slice(0, 16);
-  return NextResponse.json({ candidates, webSearch: provider });
+  return NextResponse.json({ candidates, webSearch: provider, webUsed });
 }

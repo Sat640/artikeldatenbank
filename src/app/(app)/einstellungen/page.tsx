@@ -46,7 +46,7 @@ export default async function EinstellungenPage() {
           </li>
           <li>Unter <strong>Deployments</strong> neu deployen.</li>
         </ol>
-        <p className="mt-2 text-gray-500">Pro neuem Artikel werden meist 1–2 Suchen verbraucht.</p>
+        <p className="mt-2 text-gray-500">Pro Artikel werden höchstens 2 Suchen verbraucht, und nur wenn die kostenlosen Produktdatenbanken kein passendes Bild haben.</p>
       </div>
 
       <div className="card text-sm text-gray-700">

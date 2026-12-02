@@ -42,6 +42,9 @@ const DEPOSIT_PRESETS = [
   { value: "0,15", label: "0,15 € – Mehrweg (Bügel, PET)" },
 ];
 
+/** Höchstens so viele Google-/Web-Bildsuchen pro Artikel, um Suchanfragen zu sparen */
+const WEB_LIMIT = 2;
+
 type Candidate = { url: string; thumb: string; source: string; title: string };
 type Msg = { type: "ok" | "info" | "error"; text: string; existingId?: number } | null;
 
@@ -108,6 +111,8 @@ export default function ArticleForm({
   const autoPicked = useRef(false);
   const [webSearch, setWebSearch] = useState<string | null | undefined>(undefined);
   const lastSearchKey = useRef<string>("");
+  /** Websuchen (kostenpflichtige Anfragen) für diesen Artikel – höchstens WEB_LIMIT */
+  const webUsed = useRef(0);
   const didAutoLookup = useRef(false);
   const hasImage = !!(imageData || v.imageUrl);
 
@@ -153,17 +158,27 @@ export default function ArticleForm({
   /** Bilder suchen; bei auto=true wird der beste Treffer direkt übernommen. */
   const searchImages = useCallback(
     async (q: { ean: string; name: string; brand: string; menge: string }, auto: boolean) => {
-      const params = new URLSearchParams(q);
+      const params = new URLSearchParams({ ...q, web: webUsed.current < WEB_LIMIT ? "1" : "0" });
       setImgBusy(true);
       setImgMsg({ type: "info", text: q.name ? `Suche Produktbild für „${[q.brand, q.name, q.menge].filter(Boolean).join(" ")}“ …` : "Suche Produktbild zur EAN …" });
       try {
         const res = await fetch(`/api/bildsuche?${params}`);
-        const data = (await res.json()) as { candidates?: Candidate[]; webSearch?: string | null };
+        const data = (await res.json()) as { candidates?: Candidate[]; webSearch?: string | null; webUsed?: number };
+        webUsed.current += data.webUsed ?? 0;
         const list = data.candidates ?? [];
         setWebSearch(data.webSearch ?? null);
+        if (!list.length && activeCandidateRef.current) {
+          // schon ein Bild gewählt: Bild und bisherige Vorschläge behalten
+          setImgMsg({ type: "ok", text: "Keine besseren Treffer gefunden, das aktuelle Bild bleibt." });
+          return;
+        }
         setCandidates(list);
         if (!list.length) {
-          const hint = data.webSearch ? "" : " Hinweis: Die Websuche (Google) ist noch nicht eingerichtet, siehe Einstellungen.";
+          const hint = !data.webSearch
+            ? " Hinweis: Die Websuche (Google) ist noch nicht eingerichtet, siehe Einstellungen."
+            : webUsed.current >= WEB_LIMIT
+              ? ` Die Google-Suche wurde für diesen Artikel schon ${WEB_LIMIT}× genutzt (Limit, um Suchanfragen zu sparen).`
+              : "";
           setImgMsg({
             type: "info",
             text: (q.name

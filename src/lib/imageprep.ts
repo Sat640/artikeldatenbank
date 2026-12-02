@@ -173,10 +173,19 @@ export async function prepareImageBlob(blob: Blob, opts: { removeBg?: boolean } 
 
 /** Externes Bild über den eigenen Server laden (CORS) und aufbereiten. */
 export async function prepareImageFromUrl(url: string, opts: { removeBg?: boolean } = {}): Promise<PreparedImage> {
-  const res = await fetch(`/api/bildsuche/bild?url=${encodeURIComponent(url)}`);
-  if (!res.ok) {
-    // OFF-Originale (.full.) fehlen manchmal → 400er-Version probieren
-    const fallback = url.replace(/\.full\.(jpg|png|webp)$/i, ".400.$1");
+  // OFF-Originale (.full.) sind groß und manchmal langsam → nach 12 s die 400er-Version nehmen
+  const fallback = url.replace(/\.full\.(jpg|png|webp)$/i, ".400.$1");
+  const ctrl = new AbortController();
+  const timer = fallback !== url ? setTimeout(() => ctrl.abort(), 12000) : null;
+  let res: Response | null = null;
+  try {
+    res = await fetch(`/api/bildsuche/bild?url=${encodeURIComponent(url)}`, { signal: ctrl.signal });
+  } catch {
+    res = null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+  if (!res || !res.ok) {
     if (fallback !== url) return prepareImageFromUrl(fallback, opts);
     throw new Error("Bild konnte nicht geladen werden");
   }
