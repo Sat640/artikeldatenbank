@@ -34,6 +34,11 @@ Artikelverwaltung für den Laden mit **EAN-Scan**, **Preis- und Margenkalkulatio
   - Das Layout wird für jede Größe berechnet. Der Barcode wird nur gedruckt, wenn er lesbar draufpasst (0,25 mm Modulbreite). Grundpreis und Pfand werden nie abgeschnitten.
   - Pro PC lässt sich festlegen, welcher Drucker welches Format druckt (z. B. GK420d für Klebeetiketten).
   - Beim Drucken wählt man das Format. Die Auswahl wird pro PC gemerkt.
+- **Etiketten-Editor** (Einstellungen → „Layout bearbeiten“): Jedes Format lässt sich frei gestalten.
+  - Elemente mit der Maus verschieben, über die Ecke vergrößern/verkleinern, Pfeiltasten zum Feinjustieren, Rückgängig.
+  - Hinzufügbar sind eigene Texte, Linien und Rahmen sowie Felder wie Preis, Grundpreis, Pfand, Barcode, Datum, Art.-Nr. und EAN.
+  - Gespeicherte Layouts gelten für alle Etiketten dieses Formats. „Automatisches Layout“ stellt den Standard wieder her.
+- **Excel-Export** (Einstellungen): kompletter Datenbestand als .xlsx mit den Blättern Artikel (inkl. Kalkulation, Bestand, nächstes MHD), Chargen/MHD, Warengruppen, Marken und Lieferanten.
 - **Regaletiketten:**
   - Einzeln oder gesammelt drucken.
   - Die Liste „Etiketten offen“ zeigt automatisch alle Artikel, deren Preis oder Daten sich seit dem letzten Druck geändert haben.

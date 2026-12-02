@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/db";
 import { settings } from "@/db/schema";
-import { DEFAULT_FORMATS, MEDIA, PRINTERS, type LabelFormat } from "./label";
+import { DEFAULT_FORMATS, MEDIA, PRINTERS, sanitizeLayout, type LabelFormat } from "./label";
 
 /** Etikettenformat, wie es gespeichert wird (Datum/Shopname kommen aus den allgemeinen Einstellungen). */
 export type StoredFormat = Omit<LabelFormat, "showDate" | "shopName">;
@@ -39,6 +39,7 @@ export function sanitizeFormat(raw: Partial<StoredFormat> | undefined, fallback:
     offsetX: Math.round(num(r.offsetX, -200, 200, fallback.offsetX)),
     offsetY: Math.round(num(r.offsetY, -200, 200, fallback.offsetY)),
     darkness: r.darkness === null || r.darkness === undefined ? null : Math.round(num(r.darkness, 0, 30, 15)),
+    layout: "layout" in r ? sanitizeLayout(r.layout) : (fallback.layout ?? null),
   };
 }
 

@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, Loader2, RefreshCw } from "lucide-react";
+import Link from "next/link";
+import { ChevronDown, ChevronUp, Loader2, PencilRuler, RefreshCw } from "lucide-react";
 import { noReset } from "@/components/noReset";
 import { saveSettingsAction, type SState } from "@/app/(app)/einstellungen/actions";
 import { MEDIA, PRINTERS, SIZE_PRESETS, type LabelData, type LabelFormat } from "@/lib/label";
@@ -82,11 +83,24 @@ function FormatCard({
   return (
     <div className="card space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="h2">{f.name}</h2>
-        <span className="text-xs text-gray-500">
-          {f.widthMm} × {f.heightMm} mm · {Math.round(f.widthMm * 8)} × {Math.round(f.heightMm * 8)} Punkte
-        </span>
+        <div className="flex items-center gap-2">
+          <h2 className="h2">{f.name}</h2>
+          {f.layout ? <span className="badge bg-brand-100 text-brand-700">eigenes Layout</span> : <span className="badge bg-gray-100 text-gray-600">automatisches Layout</span>}
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-gray-500">
+            {f.widthMm} × {f.heightMm} mm · {Math.round(f.widthMm * 8)} × {Math.round(f.heightMm * 8)} Punkte
+          </span>
+          <Link href={`/einstellungen/etikett/${f.id}`} className="btn btn-sm btn-primary">
+            <PencilRuler size={14} /> Layout bearbeiten
+          </Link>
+        </div>
       </div>
+      {f.layout && (
+        <p className="text-xs text-gray-500">
+          Dieses Format nutzt ein selbst gestaltetes Layout. Nach einer Größenänderung das Layout im Editor prüfen. Speichere Größenänderungen zuerst hier, bevor du den Editor öffnest.
+        </p>
+      )}
 
       <div className="grid gap-5 xl:grid-cols-2">
         <div className="space-y-3">

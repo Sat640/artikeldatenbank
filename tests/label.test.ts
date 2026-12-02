@@ -23,6 +23,7 @@ const SAMPLES: LabelData[] = [
 function box(e: LabelEl) {
   if (e.kind === "text") return { x: e.x, y: e.y, w: e.w, h: e.h * e.lines };
   if (e.kind === "line") return { x: e.x, y: e.y, w: e.w, h: e.thick };
+  if (e.kind === "box") return { x: e.x, y: e.y, w: e.w, h: e.h };
   const lead = e.spec.type === "EAN13" || e.spec.type === "UPCA" ? 10 * e.module : 0;
   return { x: e.x - lead, y: e.y, w: e.w + lead, h: e.totalHeight };
 }

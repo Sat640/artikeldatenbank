@@ -11,7 +11,7 @@ export type LabelItem = { id: number; data: LabelData; copies: number };
 
 const FORMAT_KEY = "adb.etikettenformat";
 
-function barcodeSvg(ean: string | null | undefined): string | null {
+export function barcodeSvg(ean: string | null | undefined): string | null {
   if (!ean || typeof document === "undefined") return null;
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   const opts = { displayValue: true, width: 2, height: 64, fontSize: 20, margin: 0, textMargin: 2, background: "#ffffff" };

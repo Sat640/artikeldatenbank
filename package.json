@@ -17,6 +17,7 @@
     "@zxing/library": "^0.23.0",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
+    "exceljs": "^4.4.0",
     "jsbarcode": "^3.12.3",
     "lucide-react": "^1.86.0",
     "next": "15.5.29",

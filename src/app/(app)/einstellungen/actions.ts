@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { getSettings, sanitizeFormat, saveSettings, type StoredFormat } from "@/lib/settings";
+import { sanitizeLayout, type LayoutItem } from "@/lib/label";
 
 export type SState = { error?: string; ok?: string };
 
@@ -41,4 +42,17 @@ export async function saveSettingsAction(_p: SState, f: FormData): Promise<SStat
   });
   revalidatePath("/", "layout");
   return { ok: "Einstellungen gespeichert." };
+}
+
+/** Speichert das im Editor gestaltete Layout eines Etikettenformats (null = Automatik). */
+export async function saveLabelLayout(formatId: string, layout: LayoutItem[] | null): Promise<SState> {
+  await requireAdmin();
+  const current = await getSettings();
+  if (!current.labelFormats.some((f) => f.id === formatId)) return { error: "Unbekanntes Etikettenformat." };
+  const clean = layout === null ? null : sanitizeLayout(layout);
+  if (layout !== null && !clean) return { error: "Das Layout ist leer." };
+  const formats = current.labelFormats.map((f) => (f.id === formatId ? { ...f, layout: clean } : f));
+  await saveSettings({ labelFormats: JSON.stringify(formats) });
+  revalidatePath("/", "layout");
+  return { ok: clean ? "Layout gespeichert. Alle Etiketten dieses Formats werden jetzt so gedruckt." : "Automatisches Layout wiederhergestellt." };
 }

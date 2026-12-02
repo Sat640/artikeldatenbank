@@ -1,6 +1,7 @@
 import { requireAdmin } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { shortDateBerlin } from "@/lib/labeldata";
+import { FileSpreadsheet } from "lucide-react";
 import SettingsForm from "@/components/SettingsForm";
 import { webSearchProvider } from "@/lib/productsources";
 
@@ -11,6 +12,17 @@ export default async function EinstellungenPage() {
   return (
     <div className="space-y-5">
       <h1 className="h1">Einstellungen</h1>
+      <div className="card flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="h2">Daten exportieren</h2>
+          <p className="text-sm text-gray-500">
+            Kompletter Datenbestand als Excel-Datei: Artikel mit Preisen und Kalkulation, Chargen/MHD, Warengruppen, Marken und Lieferanten, je ein Tabellenblatt.
+          </p>
+        </div>
+        <a href="/api/export/excel" className="btn btn-primary" download>
+          <FileSpreadsheet size={16} /> Als Excel herunterladen
+        </a>
+      </div>
       <SettingsForm initial={settings} dateStr={shortDateBerlin()} />
       <div className="card text-sm text-gray-700">
         <div className="mb-2 flex items-center justify-between gap-3">
