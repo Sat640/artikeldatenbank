@@ -1,9 +1,12 @@
 import { requireUser } from "@/lib/auth";
 import Nav from "@/components/Nav";
+import { isDatabaseConfigured } from "@/db";
+import DbMissing from "@/components/DbMissing";
 
 export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  if (!isDatabaseConfigured()) return <DbMissing />;
   const user = await requireUser();
   return (
     <div className="min-h-screen">

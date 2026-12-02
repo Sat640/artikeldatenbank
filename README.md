@@ -38,14 +38,16 @@ Next.js 15 (React 19) · TypeScript · Tailwind CSS · PostgreSQL (Drizzle ORM).
 2. **Add New… → Project** wählen und dieses GitHub-Repository `artikeldatenbank` importieren. Noch **nicht** auf Deploy klicken, falls der Knopf schon erscheint (falls doch: kein Problem, der erste Build schlägt nur fehl).
 3. **Datenbank anlegen:**
    - Im Projekt auf **Storage → Create Database → Neon (Postgres)** gehen, den kostenlosen Tarif und die Region **Frankfurt (eu-central-1)** wählen.
-   - Dann mit dem Projekt verbinden. Vercel setzt `DATABASE_URL` automatisch.
+   - Dann mit dem Projekt verbinden und dabei **Production und Preview** anhaken. Vercel setzt `DATABASE_URL` automatisch.
 4. **Settings → Environment Variables** öffnen und hinzufügen:
    - `SETUP_SECRET` mit einem langen, zufälligen Code (z. B. aus einem Passwort-Generator). Den brauchst du gleich einmal.
-5. **Deployments → Redeploy** (bzw. Deploy) ausführen. Beim Build werden die Datenbanktabellen automatisch angelegt.
+5. **Deployments → ⋯ → Redeploy** ausführen. Wichtig: Neue Umgebungsvariablen gelten erst nach einem neuen Deployment. Beim Build werden die Datenbanktabellen automatisch angelegt.
 6. Die Seite öffnen (`https://dein-projekt.vercel.app`). Du landest auf **Ersteinrichtung**: Dort den `SETUP_SECRET` eingeben und dein Admin-Konto anlegen.
    Danach ist die Einrichtungsseite gesperrt, solange es Benutzer gibt.
 7. Unter **Benutzer** die Mitarbeiter anlegen (max. 5 insgesamt).
 8. Optional: Unter **Settings → Domains** deine eigene Domain verbinden.
+
+> Zeigt die Seite „Datenbank nicht verbunden“, fehlt `DATABASE_URL` für diese Umgebung. Deployments von anderen Branches als `main` sind bei Vercel „Preview“-Deployments und brauchen die Variable ebenfalls.
 
 > HTTPS ist bei Vercel automatisch aktiv. Das ist auch nötig, damit die **Handy-Kamera** zum Scannen funktioniert.
 

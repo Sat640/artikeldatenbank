@@ -1,10 +1,13 @@
 import { redirect } from "next/navigation";
+import { isDatabaseConfigured } from "@/db";
+import DbMissing from "@/components/DbMissing";
 import { getCurrentUser, userCount } from "@/lib/auth";
 import LoginForm from "./LoginForm";
 
 export const dynamic = "force-dynamic";
 
 export default async function LoginPage() {
+  if (!isDatabaseConfigured()) return <DbMissing />;
   if (await getCurrentUser()) redirect("/");
   if ((await userCount()) === 0) redirect("/setup");
   return (

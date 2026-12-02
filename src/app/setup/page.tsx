@@ -1,10 +1,13 @@
 import { redirect } from "next/navigation";
+import { isDatabaseConfigured } from "@/db";
+import DbMissing from "@/components/DbMissing";
 import { userCount } from "@/lib/auth";
 import SetupForm from "./SetupForm";
 
 export const dynamic = "force-dynamic";
 
 export default async function SetupPage() {
+  if (!isDatabaseConfigured()) return <DbMissing />;
   if ((await userCount()) > 0) redirect("/login");
   const hasSecret = !!process.env.SETUP_SECRET;
   return (

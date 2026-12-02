@@ -1,25 +1,42 @@
-import { drizzle } from "drizzle-orm/postgres-js";
+import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "./schema";
+import { findDatabaseUrl } from "./url";
 
-const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
+type DB = PostgresJsDatabase<typeof schema>;
 
 declare global {
-  var __pgClient: ReturnType<typeof postgres> | undefined;
+  var __adbDb: DB | undefined;
 }
 
-function createClient() {
+let instance: DB | undefined = globalThis.__adbDb;
+
+export function isDatabaseConfigured() {
+  return !!findDatabaseUrl();
+}
+
+/** Baut die Verbindung erst beim ersten Zugriff auf – so klappt der Build auch ohne Datenbank. */
+function getDb(): DB {
+  if (instance) return instance;
+  const url = findDatabaseUrl();
   if (!url) {
     throw new Error(
-      "DATABASE_URL ist nicht gesetzt. Bitte in .env.local bzw. in den Vercel-Umgebungsvariablen eintragen.",
+      "DATABASE_URL ist nicht gesetzt. Bitte bei Vercel unter Storage eine Neon-Datenbank mit dem Projekt verbinden (bzw. lokal in .env.local eintragen).",
     );
   }
   // prepare:false, damit es auch hinter einem Connection-Pooler (Neon/PgBouncer) funktioniert
-  return postgres(url, { prepare: false, max: 5, idle_timeout: 20 });
+  const client = postgres(url, { prepare: false, max: 5, idle_timeout: 20 });
+  instance = drizzle(client, { schema });
+  if (process.env.NODE_ENV !== "production") globalThis.__adbDb = instance;
+  return instance;
 }
 
-const client = globalThis.__pgClient ?? createClient();
-if (process.env.NODE_ENV !== "production") globalThis.__pgClient = client;
+export const db = new Proxy({} as DB, {
+  get(_target, prop) {
+    const real = getDb();
+    const value = Reflect.get(real, prop, real);
+    return typeof value === "function" ? value.bind(real) : value;
+  },
+});
 
-export const db = drizzle(client, { schema });
 export { schema };
