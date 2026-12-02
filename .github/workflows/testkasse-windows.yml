@@ -5,13 +5,16 @@ name: Testkasse Windows-Installer
 
 on:
   push:
+    branches:
+      - "**"
+    # Release: Tag "kasse-v*" pushen (bei Tags gilt der paths-Filter nicht)
+    tags:
+      - "kasse-v*"
     paths:
       - "kasse-app/**"
       - "src/lib/kasse.ts"
       - "src/lib/kassedruck.ts"
       - ".github/workflows/testkasse-windows.yml"
-    tags:
-      - "kasse-v*"
   workflow_dispatch:
 
 permissions:
