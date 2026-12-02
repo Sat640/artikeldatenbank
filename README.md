@@ -1,0 +1,101 @@
+# 🏷️ Artikeldatenbank
+
+Artikelverwaltung für den Laden mit **EAN-Scan**, **Preis- und Margenkalkulation**, **MHD-/Chargenverwaltung** und **Regaletiketten (80 × 34 mm) für den Zebra GK420**.
+
+## Funktionen
+
+- **Login mit Pflicht-Anmeldung.** Ohne Login sieht man nichts. Es gibt keine offene Registrierung, Passwörter werden mit bcrypt gespeichert und nach 5 Fehlversuchen wird der Login für 15 Minuten gesperrt.
+- **Rollen:**
+  - *Administrator* darf alles.
+  - *Mitarbeiter* darf scannen, Artikel anlegen und bearbeiten, Chargen pflegen und Etiketten drucken, aber nichts löschen und keine Benutzer oder Einstellungen ändern.
+  - Maximal **5 Benutzer**.
+- **EAN scannen** mit USB-/Bluetooth-Handscanner, Handy-/Tablet-Kamera oder per Hand.
+  - Ein vorhandener Artikel öffnet sich sofort.
+  - Für einen neuen Artikel werden Name, Marke, Inhalt und Bild aus **Open Food Facts** (Lebensmittel) bzw. **Open Beauty Facts** (Kosmetik) vorgeschlagen.
+- **Artikeldaten:** EAN, Name, Marke, Warengruppe, Lieferant, Inhalt/Einheit, MwSt (19 / 7 / 0 %), EK netto, VK brutto, Produktbild, Mindestbestand und MHD-Warnfrist.
+- **Kalkulation live:**
+  - VK netto, enthaltene MwSt, Rohertrag, Marge (Handelsspanne) und Aufschlag.
+  - VK automatisch aus Ziel-Marge oder Aufschlag berechnen, mit Preisrundung (,99 / ,49 / ,x9 / 5 Cent).
+  - Warengruppen können eine Standard-MwSt und Ziel-Marge vorgeben.
+- **Grundpreis** nach Preisangabenverordnung, automatisch je 1 kg / 1 l (z. B. 500 ml für 1,00 € ergibt 1 l = 2,00 €).
+- **Chargen mit MHD:**
+  - Pro Wareneingang Menge, MHD, Los-Nr., Lieferant und EK.
+  - **Warnungen** für abgelaufene und bald ablaufende Ware auf der Übersicht und unter „MHD & Chargen“.
+- **Regaletiketten:**
+  - Einzeln oder gesammelt drucken.
+  - Die Liste „Etiketten offen“ zeigt automatisch alle Artikel, deren Preis oder Daten sich seit dem letzten Druck geändert haben.
+- Stammdaten für **Marken, Warengruppen, Lieferanten** (mit Kontakt, Kundennummer, Notizen).
+
+## Technik
+
+Next.js 15 (React 19) · TypeScript · Tailwind CSS · PostgreSQL (Drizzle ORM). Das läuft auf **Vercel** mit **Neon Postgres**. Produktbilder werden verkleinert direkt in der Datenbank gespeichert, du brauchst also keinen zusätzlichen Speicherdienst.
+
+---
+
+## 🚀 Auf Vercel veröffentlichen (Schritt für Schritt)
+
+1. **Vercel-Konto** anlegen unter https://vercel.com (mit dem GitHub-Konto anmelden).
+2. **Add New… → Project** wählen und dieses GitHub-Repository `artikeldatenbank` importieren. Noch **nicht** auf Deploy klicken, falls der Knopf schon erscheint (falls doch: kein Problem, der erste Build schlägt nur fehl).
+3. **Datenbank anlegen:**
+   - Im Projekt auf **Storage → Create Database → Neon (Postgres)** gehen, den kostenlosen Tarif und die Region **Frankfurt (eu-central-1)** wählen.
+   - Dann mit dem Projekt verbinden. Vercel setzt `DATABASE_URL` automatisch.
+4. **Settings → Environment Variables** öffnen und hinzufügen:
+   - `SETUP_SECRET` mit einem langen, zufälligen Code (z. B. aus einem Passwort-Generator). Den brauchst du gleich einmal.
+5. **Deployments → Redeploy** (bzw. Deploy) ausführen. Beim Build werden die Datenbanktabellen automatisch angelegt.
+6. Die Seite öffnen (`https://dein-projekt.vercel.app`). Du landest auf **Ersteinrichtung**: Dort den `SETUP_SECRET` eingeben und dein Admin-Konto anlegen.
+   Danach ist die Einrichtungsseite gesperrt, solange es Benutzer gibt.
+7. Unter **Benutzer** die Mitarbeiter anlegen (max. 5 insgesamt).
+8. Optional: Unter **Settings → Domains** deine eigene Domain verbinden.
+
+> HTTPS ist bei Vercel automatisch aktiv. Das ist auch nötig, damit die **Handy-Kamera** zum Scannen funktioniert.
+
+## 🖨️ Zebra GK420 einrichten (einmal pro Kassen-/Büro-PC)
+
+1. Zebra-Treiber **ZDesigner** installieren und den GK420 per USB anschließen.
+2. **Zebra Browser Print** installieren (kostenlos, auf zebra.com nach „Browser Print“ suchen) und starten.
+3. Im Browser-Print-Programm den GK420 als **Standarddrucker** wählen.
+4. In der Artikeldatenbank unter **Einstellungen → Testetikett** drucken. Beim ersten Mal fragt Browser Print bzw. der Browser, ob die Seite drucken darf: **Erlauben**.
+5. Etiketten **kalibrieren**: Drucker an, Feed-Taste gedrückt halten, bis die LED zweimal blinkt, dann loslassen.
+6. Wenn der Druck verschoben ist: In den Einstellungen den **Versatz X/Y** anpassen (8 Punkte = 1 mm).
+
+Ohne Browser Print funktioniert **„Über Browser drucken“** über den normalen Windows-Druckdialog (Papier 80 × 34 mm, Ränder „Keine“).
+Das Etikett wird in **ZPL** erzeugt (203 dpi, 640 × 272 Punkte) und kann auch als `.zpl`-Datei heruntergeladen werden.
+
+## 📱 Scannen
+
+- **Handscanner (USB/Bluetooth):** Der Cursor steht im Scanfeld, einfach scannen. Der Scanner sendet automatisch „Enter“.
+- **Handy/Tablet:** Die Seite im Browser öffnen, „📷 Kamera“ antippen und den Barcode in den Rahmen halten.
+  Tipp: Über „Zum Startbildschirm hinzufügen“ fühlt sich die Seite wie eine App an.
+
+---
+
+## Lokal entwickeln
+
+```bash
+npm install
+cp .env.example .env.local   # DATABASE_URL auf eine lokale PostgreSQL-DB setzen
+npm run db:migrate
+npm run dev                  # http://localhost:3000
+```
+
+Weitere Befehle:
+
+```bash
+npm test             # Tests für Kalkulation, Grundpreis und ZPL
+npm run typecheck
+npm run lint
+npm run db:generate  # nach Änderungen an src/db/schema.ts neue Migration erzeugen
+```
+
+### Projektstruktur
+
+| Pfad | Inhalt |
+|---|---|
+| `src/db/schema.ts` | Datenbanktabellen |
+| `drizzle/` | SQL-Migrationen (werden beim Build automatisch eingespielt) |
+| `src/lib/auth.ts` | Login, Sessions, Rollen, Brute-Force-Schutz |
+| `src/lib/calc.ts` | Marge, Aufschlag, MwSt, Grundpreis, Preisrundung |
+| `src/lib/label.ts` | Etikettenlayout 80 × 34 mm (ZPL + HTML-Vorschau) |
+| `src/lib/zebra.ts` | Druck über Zebra Browser Print |
+| `src/app/(app)/` | Alle Seiten hinter dem Login |
+| `src/app/api/lookup` | EAN-Abfrage (eigene DB → Open Food Facts → Open Beauty Facts) |

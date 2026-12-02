@@ -1,0 +1,155 @@
+import {
+  pgTable,
+  serial,
+  text,
+  integer,
+  boolean,
+  timestamp,
+  numeric,
+  date,
+  index,
+  customType,
+} from "drizzle-orm/pg-core";
+
+const bytea = customType<{ data: Buffer }>({
+  dataType() {
+    return "bytea";
+  },
+});
+
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
+  username: text("username").notNull().unique(),
+  displayName: text("display_name").notNull(),
+  passwordHash: text("password_hash").notNull(),
+  role: text("role", { enum: ["admin", "mitarbeiter"] }).notNull().default("mitarbeiter"),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: text("id").primaryKey(), // SHA-256 des Session-Tokens
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("sessions_user_idx").on(t.userId)],
+);
+
+export const loginAttempts = pgTable(
+  "login_attempts",
+  {
+    id: serial("id").primaryKey(),
+    username: text("username").notNull(),
+    ip: text("ip").notNull(),
+    success: boolean("success").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("login_attempts_user_idx").on(t.username, t.createdAt),
+    index("login_attempts_ip_idx").on(t.ip, t.createdAt),
+  ],
+);
+
+export const brands = pgTable("brands", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(),
+});
+
+export const categories = pgTable("categories", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  defaultVatRate: integer("default_vat_rate"),
+  defaultMarginPercent: numeric("default_margin_percent", { precision: 6, scale: 2 }),
+});
+
+export const suppliers = pgTable("suppliers", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  customerNo: text("customer_no"),
+  contactPerson: text("contact_person"),
+  phone: text("phone"),
+  email: text("email"),
+  address: text("address"),
+  notes: text("notes"),
+});
+
+export const images = pgTable("images", {
+  id: serial("id").primaryKey(),
+  mime: text("mime").notNull(),
+  data: bytea("data").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const articles = pgTable(
+  "articles",
+  {
+    id: serial("id").primaryKey(),
+    ean: text("ean").unique(),
+    articleNo: text("article_no"),
+    name: text("name").notNull(),
+    description: text("description"),
+    brandId: integer("brand_id").references(() => brands.id, { onDelete: "set null" }),
+    categoryId: integer("category_id").references(() => categories.id, { onDelete: "set null" }),
+    supplierId: integer("supplier_id").references(() => suppliers.id, { onDelete: "set null" }),
+    supplierArticleNo: text("supplier_article_no"),
+    contentAmount: numeric("content_amount", { precision: 12, scale: 3 }),
+    contentUnit: text("content_unit"), // g | kg | ml | l | stk
+    vatRate: integer("vat_rate").notNull().default(19),
+    purchasePriceNet: numeric("purchase_price_net", { precision: 12, scale: 4 }),
+    salePriceGross: numeric("sale_price_gross", { precision: 10, scale: 2 }),
+    imageUrl: text("image_url"),
+    mhdWarnDays: integer("mhd_warn_days"),
+    minStock: integer("min_stock"),
+    active: boolean("active").notNull().default(true),
+    priceChangedAt: timestamp("price_changed_at", { withTimezone: true }),
+    labelPrintedAt: timestamp("label_printed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("articles_name_idx").on(t.name),
+    index("articles_category_idx").on(t.categoryId),
+    index("articles_supplier_idx").on(t.supplierId),
+    index("articles_brand_idx").on(t.brandId),
+  ],
+);
+
+export const batches = pgTable(
+  "batches",
+  {
+    id: serial("id").primaryKey(),
+    articleId: integer("article_id")
+      .notNull()
+      .references(() => articles.id, { onDelete: "cascade" }),
+    batchNo: text("batch_no"),
+    bestBefore: date("best_before", { mode: "string" }),
+    quantity: integer("quantity").notNull().default(0),
+    receivedAt: date("received_at", { mode: "string" }).notNull().defaultNow(),
+    supplierId: integer("supplier_id").references(() => suppliers.id, { onDelete: "set null" }),
+    purchasePriceNet: numeric("purchase_price_net", { precision: 12, scale: 4 }),
+    note: text("note"),
+    createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("batches_article_idx").on(t.articleId),
+    index("batches_best_before_idx").on(t.bestBefore),
+  ],
+);
+
+export const settings = pgTable("settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+});
+
+export type User = typeof users.$inferSelect;
+export type Article = typeof articles.$inferSelect;
+export type Batch = typeof batches.$inferSelect;
+export type Supplier = typeof suppliers.$inferSelect;
+export type Category = typeof categories.$inferSelect;
+export type Brand = typeof brands.$inferSelect;

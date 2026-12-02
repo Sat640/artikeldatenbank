@@ -1,0 +1,22 @@
+import { redirect } from "next/navigation";
+import { getCurrentUser, userCount } from "@/lib/auth";
+import LoginForm from "./LoginForm";
+
+export const dynamic = "force-dynamic";
+
+export default async function LoginPage() {
+  if (await getCurrentUser()) redirect("/");
+  if ((await userCount()) === 0) redirect("/setup");
+  return (
+    <main className="flex min-h-screen items-center justify-center p-4">
+      <div className="card w-full max-w-sm">
+        <div className="mb-6 text-center">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-600 text-2xl text-white">🏷️</div>
+          <h1 className="h1">Artikeldatenbank</h1>
+          <p className="mt-1 text-sm text-gray-500">Bitte anmelden</p>
+        </div>
+        <LoginForm />
+      </div>
+    </main>
+  );
+}
