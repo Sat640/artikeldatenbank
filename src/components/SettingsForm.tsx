@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useState } from "react";
-import { Loader2, RefreshCw } from "lucide-react";
+import { ChevronDown, ChevronUp, Loader2, RefreshCw } from "lucide-react";
 import { noReset } from "@/components/noReset";
 import { saveSettingsAction, type SState } from "@/app/(app)/einstellungen/actions";
 import { MEDIA, PRINTERS, SIZE_PRESETS, type LabelData, type LabelFormat } from "@/lib/label";
@@ -152,8 +152,16 @@ function FormatCard({
               <input className="input" inputMode="numeric" value={f.offsetX} onChange={(e) => set("offsetX", Math.round(numOrZero(e.target.value)))} />
             </div>
             <div>
-              <label className="label">Versatz Y (Punkte)</label>
-              <input className="input" inputMode="numeric" value={f.offsetY} onChange={(e) => set("offsetY", Math.round(numOrZero(e.target.value)))} />
+              <label className="label">Versatz Y (Punkte) = {(f.offsetY / 8).toLocaleString("de-DE", { maximumFractionDigits: 1 })} mm</label>
+              <div className="flex gap-1">
+                <input className="input" inputMode="numeric" value={f.offsetY} onChange={(e) => set("offsetY", Math.round(numOrZero(e.target.value)))} />
+                <button type="button" className="btn shrink-0 px-2" title="1 mm höher" onClick={() => set("offsetY", Math.max(-200, f.offsetY - 8))}>
+                  <ChevronUp size={15} />
+                </button>
+                <button type="button" className="btn shrink-0 px-2" title="1 mm tiefer" onClick={() => set("offsetY", Math.min(200, f.offsetY + 8))}>
+                  <ChevronDown size={15} />
+                </button>
+              </div>
             </div>
           </div>
           <p className="text-xs text-gray-500">
