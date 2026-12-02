@@ -9,6 +9,8 @@ export default defineConfig({
   resolve: {
     alias: { "@shared": fileURLToPath(new URL("../src/lib", import.meta.url)) },
   },
+  // eigene (leere) PostCSS-Konfiguration, sonst greift Vite auf die der Website im Elternordner zu
+  css: { postcss: {} },
   clearScreen: false,
   server: { port: 1420, strictPort: true, fs: { allow: [".."] } },
   envPrefix: ["VITE_", "TAURI_ENV_*"],
