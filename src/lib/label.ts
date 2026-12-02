@@ -172,7 +172,11 @@ export function layoutLabel(d: LabelData, f: LabelFormat): { W: number; H: numbe
   const gap = Math.max(3, Math.round(6 * fs));
   const innerW = W - 2 * m;
 
-  let y = Math.max(6, Math.round(m * 0.7));
+  // Sicherheitsrand oben 2,5 mm / unten 1,5 mm: der Etiketteneinzug hat etwas Toleranz,
+  // sonst wird die erste Zeile leicht angeschnitten
+  const TOP = 20;
+  const BOTTOM = 12;
+  let y = TOP;
 
   // Artikelname (1–2 Zeilen)
   const nameH = clamp(Math.round(32 * fs), 16, 44);
@@ -193,7 +197,7 @@ export function layoutLabel(d: LabelData, f: LabelFormat): { W: number; H: numbe
   els.push({ kind: "line", x: m, y, w: innerW, thick });
   y += thick + gap;
 
-  const bottom = H - Math.max(5, Math.round(m * 0.6));
+  const bottom = H - BOTTOM;
   const smallH = clamp(Math.round(26 * fs), 12, 30); // Grundpreis / Pfand
   const footH = clamp(Math.round(18 * fs), 11, 20);
   const foot = [f.showDate ? d.date : null, d.articleNo ? `Art. ${d.articleNo}` : null, f.shopName].filter(Boolean).join("  ");

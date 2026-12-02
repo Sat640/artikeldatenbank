@@ -97,6 +97,14 @@ async function resolveDevice(formatId: string): Promise<{ base: string; device: 
   throw new Error("Zebra Browser Print läuft, aber es ist kein Drucker eingerichtet. Bitte im Browser-Print-Programm den Drucker hinzufügen.");
 }
 
+/**
+ * Etiketten neu einmessen (~JC): Der Drucker schiebt einige Etiketten vor und misst
+ * Etikettenlänge und Lücke. Hilft, wenn der Druck zu hoch oder zu tief sitzt.
+ */
+export async function calibratePrinter(formatId: string): Promise<string> {
+  return printZpl("~JC", formatId);
+}
+
 /** Sendet ZPL an den Drucker, der für dieses Format gewählt ist. Gibt den Druckernamen zurück. */
 export async function printZpl(zpl: string, formatId = "regal"): Promise<string> {
   const { base, device } = await resolveDevice(formatId);

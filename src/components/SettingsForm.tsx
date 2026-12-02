@@ -5,7 +5,7 @@ import { Loader2, RefreshCw } from "lucide-react";
 import { noReset } from "@/components/noReset";
 import { saveSettingsAction, type SState } from "@/app/(app)/einstellungen/actions";
 import { MEDIA, PRINTERS, SIZE_PRESETS, type LabelData, type LabelFormat } from "@/lib/label";
-import { getChosenPrinter, listZebraPrinters, setChosenPrinter, type ZebraDevice } from "@/lib/zebra";
+import { calibratePrinter, getChosenPrinter, listZebraPrinters, setChosenPrinter, type ZebraDevice } from "@/lib/zebra";
 import LabelPrinter from "./LabelPrinter";
 
 type StoredFormat = Omit<LabelFormat, "showDate" | "shopName">;
@@ -48,6 +48,16 @@ function FormatCard({
   const [chosen, setChosen] = useState("");
   useEffect(() => setChosen(getChosenPrinter(f.id) ?? ""), [f.id]);
   const [withDeposit, setWithDeposit] = useState(false);
+  const [calMsg, setCalMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const calibrate = async () => {
+    setCalMsg(null);
+    try {
+      const name = await calibratePrinter(f.id);
+      setCalMsg({ ok: true, text: `„${name}“ misst die Etiketten neu ein. Danach ein Testetikett drucken.` });
+    } catch (e) {
+      setCalMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
+    }
+  };
   const preset = SIZE_PRESETS.find((p) => p.w === f.widthMm && p.h === f.heightMm);
   const set = <K extends keyof StoredFormat>(k: K, v: StoredFormat[K]) => onChange({ ...f, [k]: v });
 
@@ -146,7 +156,9 @@ function FormatCard({
               <input className="input" inputMode="numeric" value={f.offsetY} onChange={(e) => set("offsetY", Math.round(numOrZero(e.target.value)))} />
             </div>
           </div>
-          <p className="text-xs text-gray-500">8 Punkte = 1 mm. Ist der Druck verschoben, hier korrigieren (negativ = nach links/oben).</p>
+          <p className="text-xs text-gray-500">
+            8 Punkte = 1 mm. Sitzt der Druck zu hoch, erst „Drucker kalibrieren“ versuchen. Bleibt er verschoben, Versatz Y erhöhen (z. B. 16 = 2 mm tiefer, negativ = höher).
+          </p>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={f.barcode} onChange={(e) => set("barcode", e.target.checked)} />
             Barcode drucken (wird automatisch weggelassen, wenn er nicht lesbar draufpasst)
@@ -190,6 +202,11 @@ function FormatCard({
           </div>
           <LabelPrinter items={items} formats={[full]} fixedFormatId={f.id} markAsPrinted={false} />
           <p className="text-xs text-gray-500">Der Testdruck nutzt die Werte oben, auch ungespeichert.</p>
+          <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
+            <button type="button" className="btn btn-sm" onClick={calibrate}>Drucker kalibrieren</button>
+            <span className="text-xs text-gray-500">nach jedem Rollenwechsel oder wenn der Druck verrutscht</span>
+          </div>
+          {calMsg && <p className={calMsg.ok ? "alert-ok" : "alert-err"}>{calMsg.text}</p>}
         </div>
       </div>
     </div>
