@@ -15,6 +15,7 @@ export const articleListFields = {
   contentAmount: articles.contentAmount,
   contentUnit: articles.contentUnit,
   salePriceGross: articles.salePriceGross,
+  depositAmount: articles.depositAmount,
   purchasePriceNet: articles.purchasePriceNet,
   vatRate: articles.vatRate,
   active: articles.active,

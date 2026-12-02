@@ -4,11 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { eq, inArray, and, ne } from "drizzle-orm";
 import { db } from "@/db";
-import { articles, batches, images } from "@/db/schema";
+import { articles, batches, categories, images } from "@/db/schema";
 import { requireAdmin, requireUser } from "@/lib/auth";
 import { toNum, VAT_RATES } from "@/lib/calc";
 import { cleanEan } from "@/lib/ean";
-import { brandIdFor, categoryIdFor, supplierIdFor } from "@/lib/masterdata";
+import { brandIdFor, supplierIdFor } from "@/lib/masterdata";
 
 export type FormState = { error?: string; ok?: string };
 
@@ -44,7 +44,7 @@ async function storeImage(dataUrl: string): Promise<string | null> {
 }
 
 export async function saveArticle(_prev: FormState, f: FormData): Promise<FormState> {
-  await requireUser();
+  const user = await requireUser();
   const id = Number(str(f, "id")) || null;
 
   const name = str(f, "name");
@@ -58,6 +58,24 @@ export async function saveArticle(_prev: FormState, f: FormData): Promise<FormSt
   const purchasePriceNet = optNumStr(f, "purchasePriceNet", 4);
   const salePriceGross = optNumStr(f, "salePriceGross", 2);
   const marginPercent = optNumStr(f, "marginPercent", 2);
+  const depositAmount = optNumStr(f, "depositAmount", 2);
+  if (depositAmount === "invalid" || (depositAmount !== null && Number(depositAmount) > 99))
+    return { error: "Bitte einen gültigen Pfandbetrag eingeben." };
+
+  // Warengruppe: Pflicht, nur aus den angelegten Warengruppen
+  const categoryId = Number(str(f, "categoryId")) || null;
+  if (!categoryId) return { error: "Bitte eine Warengruppe auswählen." };
+  const [cat] = await db.select({ id: categories.id }).from(categories).where(eq(categories.id, categoryId)).limit(1);
+  if (!cat) return { error: "Die gewählte Warengruppe gibt es nicht mehr. Bitte neu auswählen." };
+
+  // Optional beim Anlegen: erste Charge mit MHD
+  const firstBestBefore = str(f, "firstBestBefore") || null;
+  const firstQtyRaw = str(f, "firstQuantity");
+  const firstQuantity = firstQtyRaw ? Number(firstQtyRaw) : null;
+  if (firstBestBefore && !/^\d{4}-\d{2}-\d{2}$/.test(firstBestBefore)) return { error: "Ungültiges MHD." };
+  if (firstQuantity !== null && (!Number.isInteger(firstQuantity) || firstQuantity < 0))
+    return { error: "Die Menge muss eine ganze Zahl sein." };
+  if (firstBestBefore && firstQuantity === null) return { error: "Bitte zum MHD auch die Menge (Stück) angeben." };
   const contentAmount = optNumStr(f, "contentAmount", 3);
   const mhdWarnDays = optInt(f, "mhdWarnDays");
   const minStock = optInt(f, "minStock");
@@ -93,7 +111,7 @@ export async function saveArticle(_prev: FormState, f: FormData): Promise<FormSt
     articleNo: optStr(f, "articleNo"),
     description: optStr(f, "description"),
     brandId: await brandIdFor(str(f, "brand")),
-    categoryId: await categoryIdFor(str(f, "category")),
+    categoryId,
     supplierId: await supplierIdFor(str(f, "supplier")),
     supplierArticleNo: optStr(f, "supplierArticleNo"),
     contentAmount: contentAmount as string | null,
@@ -102,6 +120,7 @@ export async function saveArticle(_prev: FormState, f: FormData): Promise<FormSt
     purchasePriceNet: purchasePriceNet as string | null,
     salePriceGross: salePriceGross as string | null,
     marginPercent: marginPercent as string | null,
+    depositAmount: depositAmount !== null && Number(depositAmount) > 0 ? depositAmount : null,
     imageUrl,
     mhdWarnDays: mhdWarnDays as number | null,
     minStock: minStock as number | null,
@@ -120,7 +139,8 @@ export async function saveArticle(_prev: FormState, f: FormData): Promise<FormSt
       old.contentAmount !== values.contentAmount ||
       old.contentUnit !== values.contentUnit ||
       old.ean !== values.ean ||
-      old.brandId !== values.brandId;
+      old.brandId !== values.brandId ||
+      (old.depositAmount ?? null) !== values.depositAmount;
     await db
       .update(articles)
       .set({ ...values, ...(labelChanged ? { priceChangedAt: new Date() } : {}) })
@@ -137,6 +157,18 @@ export async function saveArticle(_prev: FormState, f: FormData): Promise<FormSt
       .values({ ...values, priceChangedAt: new Date() })
       .returning({ id: articles.id });
     articleId = created.id;
+    if (firstBestBefore || firstQuantity !== null) {
+      await db.insert(batches).values({
+        articleId,
+        bestBefore: firstBestBefore,
+        quantity: firstQuantity ?? 0,
+        batchNo: optStr(f, "firstBatchNo"),
+        supplierId: values.supplierId,
+        purchasePriceNet: values.purchasePriceNet,
+        createdBy: user.id,
+      });
+      revalidatePath("/mhd");
+    }
   }
 
   revalidatePath("/artikel");

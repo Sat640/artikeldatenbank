@@ -19,6 +19,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ code: s
       contentAmount: articles.contentAmount,
       contentUnit: articles.contentUnit,
       salePriceGross: articles.salePriceGross,
+      depositAmount: articles.depositAmount,
     })
     .from(articles)
     .leftJoin(brands, eq(brands.id, articles.brandId))

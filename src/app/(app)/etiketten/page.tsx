@@ -23,6 +23,7 @@ export default async function EtikettenPage({ searchParams }: { searchParams: Pr
         contentAmount: articles.contentAmount,
         contentUnit: articles.contentUnit,
         salePriceGross: articles.salePriceGross,
+      depositAmount: articles.depositAmount,
       })
       .from(articles)
       .leftJoin(brands, eq(brands.id, articles.brandId))
@@ -40,6 +41,7 @@ export default async function EtikettenPage({ searchParams }: { searchParams: Pr
       contentAmount: r.contentAmount,
       contentUnit: r.contentUnit,
       salePriceGross: r.salePriceGross,
+      depositAmount: r.depositAmount,
       reason: r.labelPrintedAt ? "geändert" : "neu",
     }));
   }

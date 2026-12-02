@@ -15,6 +15,7 @@ export type LabelData = {
   content?: string | null; // z. B. "500 ml"
   price: number | null; // VK brutto
   basePrice?: string | null; // z. B. "1 l = 2,00 €"
+  deposit?: string | null; // z. B. "zzgl. 0,25 € Pfand"
   ean?: string | null;
   articleNo?: string | null;
   date?: string | null; // z. B. "02.12.26"
@@ -32,11 +33,27 @@ export function priceText(p: number | null) {
   return p === null ? "" : p.toFixed(2).replace(".", ",") + " €";
 }
 
-function priceFontHeight(text: string) {
-  if (text.length <= 6) return 104; // "1,99 €"
-  if (text.length <= 7) return 92; // "12,99 €"
-  if (text.length <= 8) return 78; // "129,99 €"
-  return 64;
+function priceFontHeight(text: string, withDeposit = false) {
+  const h = text.length <= 6 ? 104 : text.length <= 7 ? 92 : text.length <= 8 ? 78 : 64;
+  return withDeposit ? Math.min(h, 84) : h; // mit Pfandzeile etwas kleiner
+}
+
+/**
+ * Rechte Spalte: Preis, Grundpreis, ggf. Pfand. Ohne Pfand: Preis 118–222, Grundpreis ab 226.
+ * Mit Pfand: Preis 116–200, Grundpreis ab 204, Pfand ab 234 (Etikett endet bei 272).
+ */
+function rightColumn(d: LabelData) {
+  const price = priceText(d.price);
+  const dep = !!d.deposit;
+  const ph = priceFontHeight(price, dep);
+  const box = dep ? 84 : 104;
+  return {
+    price,
+    ph,
+    priceY: (dep ? 116 : 118) + Math.round((box - ph) / 2),
+    baseY: dep ? 204 : 226,
+    depositY: 234,
+  };
 }
 
 type BarcodeSpec =
@@ -64,8 +81,7 @@ function zplText(s: string | null | undefined) {
 export function buildZpl(d: LabelData, opt: LabelOptions = {}, copies = 1): string {
   const ox = Math.round(opt.offsetX ?? 0);
   const oy = Math.round(opt.offsetY ?? 0);
-  const price = priceText(d.price);
-  const ph = priceFontHeight(price);
+  const { price, ph, priceY, baseY, depositY } = rightColumn(d);
   const lines: string[] = [];
   lines.push("^XA");
   lines.push("^CI28"); // UTF-8 (Umlaute, €)
@@ -102,9 +118,11 @@ export function buildZpl(d: LabelData, opt: LabelOptions = {}, copies = 1): stri
   }
 
   // Preis rechts groß
-  if (price) lines.push(`^FO236,${118 + Math.round((104 - ph) / 2)}^A0N,${ph},${Math.round(ph * 0.9)}^FB388,1,0,R^FD${price}^FS`);
+  if (price) lines.push(`^FO236,${priceY}^A0N,${ph},${Math.round(ph * 0.9)}^FB388,1,0,R^FD${price}^FS`);
   // Grundpreis direkt unter dem Preis (Pflicht nach PAngV)
-  if (d.basePrice) lines.push(`^FO236,226^A0N,26,24^FB388,1,0,R^FD${zplText(d.basePrice)}^FS`);
+  if (d.basePrice) lines.push(`^FO236,${baseY}^A0N,26,24^FB388,1,0,R^FD${zplText(d.basePrice)}^FS`);
+  // Pfand wird gesondert ausgewiesen ("zzgl.")
+  if (d.deposit) lines.push(`^FO236,${depositY}^A0N,26,24^FB388,1,0,R^FD${zplText(d.deposit)}^FS`);
 
   // Fußzeile links: Datum / Artikelnummer / Shop
   const foot = [opt.showDate !== false ? d.date : null, d.articleNo ? `Art. ${d.articleNo}` : null, opt.shopName]
@@ -130,8 +148,7 @@ function esc(s: string | null | undefined) {
 export function buildLabelHtml(d: LabelData, opt: LabelOptions, scalePx: number | null, barcodeSvg: string | null) {
   // scalePx = Pixel pro Punkt; null => echte mm-Werte für den Druck
   const u = (dots: number) => (scalePx === null ? `${dots / DOTS_PER_MM}mm` : `${dots * scalePx}px`);
-  const price = priceText(d.price);
-  const ph = priceFontHeight(price);
+  const { price, ph, priceY, baseY, depositY } = rightColumn(d);
   const sub = [d.brand, d.content].filter(Boolean).join("  ·  ");
   const foot = [opt.showDate !== false ? d.date : null, d.articleNo ? `Art. ${d.articleNo}` : null, opt.shopName]
     .filter(Boolean)
@@ -143,8 +160,9 @@ export function buildLabelHtml(d: LabelData, opt: LabelOptions, scalePx: number 
   ${sub ? `<div style="position:absolute;left:${u(16)};top:${u(80)};width:${u(608)};font-size:${u(22)};line-height:${u(24)};white-space:nowrap;overflow:hidden;">${esc(sub)}</div>` : ""}
   <div style="position:absolute;left:${u(16)};top:${u(110)};width:${u(608)};height:${u(2)};background:#000;"></div>
   ${barcodeSvg ? `<div style="position:absolute;left:${u(24)};top:${u(120)};width:${u(210)};height:${u(110)};">${barcodeSvg}</div>` : ""}
-  ${price ? `<div style="position:absolute;right:${u(16)};top:${u(116 + (104 - ph) / 2)};width:${u(388)};text-align:right;font-size:${u(ph)};line-height:${u(ph)};font-weight:700;white-space:nowrap;letter-spacing:-0.02em;">${esc(price)}</div>` : ""}
-  ${d.basePrice ? `<div style="position:absolute;right:${u(16)};top:${u(226)};width:${u(388)};text-align:right;font-size:${u(24)};line-height:${u(26)};white-space:nowrap;">${esc(d.basePrice)}</div>` : ""}
+  ${price ? `<div style="position:absolute;right:${u(16)};top:${u(priceY - 2)};width:${u(388)};text-align:right;font-size:${u(ph)};line-height:${u(ph)};font-weight:700;white-space:nowrap;letter-spacing:-0.02em;">${esc(price)}</div>` : ""}
+  ${d.basePrice ? `<div style="position:absolute;right:${u(16)};top:${u(baseY)};width:${u(388)};text-align:right;font-size:${u(24)};line-height:${u(26)};white-space:nowrap;">${esc(d.basePrice)}</div>` : ""}
+  ${d.deposit ? `<div style="position:absolute;right:${u(16)};top:${u(depositY)};width:${u(388)};text-align:right;font-size:${u(24)};line-height:${u(26)};white-space:nowrap;">${esc(d.deposit)}</div>` : ""}
   ${foot ? `<div style="position:absolute;left:${u(16)};top:${u(246)};width:${u(220)};font-size:${u(17)};line-height:${u(20)};white-space:nowrap;overflow:hidden;">${esc(foot)}</div>` : ""}
 </div>`;
 }

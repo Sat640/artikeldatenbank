@@ -103,6 +103,7 @@ export const articles = pgTable(
     purchasePriceNet: numeric("purchase_price_net", { precision: 12, scale: 4 }),
     salePriceGross: numeric("sale_price_gross", { precision: 10, scale: 2 }),
     marginPercent: numeric("margin_percent", { precision: 8, scale: 2 }), // Marge % auf EK
+    depositAmount: numeric("deposit_amount", { precision: 6, scale: 2 }), // Pfand (wird zzgl. ausgewiesen)
     imageUrl: text("image_url"),
     mhdWarnDays: integer("mhd_warn_days"),
     minStock: integer("min_stock"),

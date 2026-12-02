@@ -2,7 +2,7 @@
 
 import { useActionState, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ImageOff, Loader2, Package, Plus, RefreshCw, Save, Search, Upload } from "lucide-react";
+import { CalendarClock, ChevronDown, ImageOff, Loader2, Package, RefreshCw, Save, Search, Upload } from "lucide-react";
 import { noReset } from "@/components/noReset";
 import { saveArticle, type FormState } from "@/app/(app)/artikel/actions";
 import { basePrice, priceInfo, saleFromMargin, toNum, UNITS, VAT_RATES } from "@/lib/calc";
@@ -19,6 +19,7 @@ export type ArticleFormValues = {
   description: string;
   brand: string;
   category: string;
+  categoryId: string;
   supplier: string;
   supplierArticleNo: string;
   contentAmount: string;
@@ -27,11 +28,19 @@ export type ArticleFormValues = {
   purchasePriceNet: string;
   marginPercent: string;
   salePriceGross: string;
+  depositAmount: string;
   imageUrl: string;
   mhdWarnDays: string;
   minStock: string;
   active: boolean;
 };
+
+/** Übliche Pfandbeträge in Deutschland */
+const DEPOSIT_PRESETS = [
+  { value: "0,25", label: "0,25 € – Einweg (Dose, PET)" },
+  { value: "0,08", label: "0,08 € – Mehrweg Glas (Bier)" },
+  { value: "0,15", label: "0,15 € – Mehrweg (Bügel, PET)" },
+];
 
 type Candidate = { url: string; thumb: string; source: string; title: string };
 type Msg = { type: "ok" | "info" | "error"; text: string; existingId?: number } | null;
@@ -71,6 +80,13 @@ export default function ArticleForm({
   const setPrice = (patch: Partial<ArticleFormValues>) => setV((p) => withSalePrice({ ...p, ...patch }));
 
   const [cats, setCats] = useState<CategoryOpt[]>(categories);
+  const [depositMode, setDepositMode] = useState<string>(() => {
+    const d = initial.depositAmount;
+    if (!d) return "";
+    return DEPOSIT_PRESETS.some((p) => toNum(p.value) === toNum(d)) ? DEPOSIT_PRESETS.find((p) => toNum(p.value) === toNum(d))!.value : "custom";
+  });
+  const [firstMhd, setFirstMhd] = useState({ bestBefore: "", quantity: "", batchNo: "" });
+  const [clientError, setClientError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [lookupMsg, setLookupMsg] = useState<Msg>(null);
   const [lookingUp, setLookingUp] = useState(false);
@@ -248,24 +264,38 @@ export default function ArticleForm({
 
   const selectCategory = (c: CategoryOpt) => {
     setPickerOpen(false);
+    setClientError(null);
     setPrice({
       category: c.name,
+      categoryId: c.id ? String(c.id) : "",
       ...(c.defaultVatRate != null ? { vatRate: String(c.defaultVatRate) } : {}),
       ...(c.defaultMarginPercent && !v.marginPercent ? { marginPercent: pctStr(c.defaultMarginPercent) } : {}),
     });
   };
 
-  const onCategoryTyped = (name: string) => {
-    const c = cats.find((c) => c.name.toLowerCase() === name.trim().toLowerCase());
-    if (c) selectCategory(c);
-    else set("category", name);
+  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    if (!v.categoryId) {
+      e.preventDefault();
+      setClientError("Bitte eine Warengruppe auswählen.");
+      setPickerOpen(true);
+      return;
+    }
+    if (firstMhd.bestBefore && !firstMhd.quantity.trim()) {
+      e.preventDefault();
+      setClientError("Bitte zum MHD auch die Menge (Stück) angeben.");
+      return;
+    }
+    setClientError(null);
+    noReset(action)(e);
   };
 
   const shownImage = imageData || v.imageUrl;
 
   return (
-    <form onSubmit={noReset(action)} className="space-y-6">
+    <form onSubmit={onSubmit} className="space-y-6">
       {v.id && <input type="hidden" name="id" value={v.id} />}
+      <input type="hidden" name="categoryId" value={v.categoryId} />
+      <input type="hidden" name="depositAmount" value={v.depositAmount} />
       <input type="hidden" name="imageUrl" value={imageData ? "" : v.imageUrl} />
       <input type="hidden" name="imageData" value={imageData} />
       <input type="hidden" name="active" value={v.active ? "1" : "0"} />
@@ -332,14 +362,15 @@ export default function ArticleForm({
               <datalist id="brand-list">{brands.map((b) => <option key={b} value={b} />)}</datalist>
             </div>
             <div>
-              <label className="label">Warengruppe</label>
-              <div className="flex gap-2">
-                <input name="category" className="input" list="category-list" value={v.category} onChange={(e) => onCategoryTyped(e.target.value)} />
-                <button type="button" className="btn shrink-0 px-2.5" onClick={() => setPickerOpen(true)} title="Alle Warengruppen anzeigen und hinzufügen">
-                  <Plus size={16} />
-                </button>
-              </div>
-              <datalist id="category-list">{cats.map((c) => <option key={c.name} value={c.name} />)}</datalist>
+              <label className="label">Warengruppe *</label>
+              <button
+                type="button"
+                className={`input flex items-center justify-between gap-2 text-left ${!v.categoryId && clientError ? "border-red-400 ring-2 ring-red-100" : ""}`}
+                onClick={() => setPickerOpen(true)}
+              >
+                <span className={v.categoryId ? "" : "text-gray-400"}>{v.categoryId ? v.category : "Warengruppe auswählen …"}</span>
+                <ChevronDown size={16} className="shrink-0 text-gray-400" />
+              </button>
             </div>
             <div>
               <label className="label">Inhalt / Menge</label>
@@ -550,6 +581,12 @@ export default function ArticleForm({
                     <td className="text-gray-600">VK netto</td>
                     <td className="text-right tabular-nums">{fmtEur(info.saleNet)}</td>
                   </tr>
+                  {toNum(v.depositAmount) ? (
+                    <tr>
+                      <td className="text-gray-600">zzgl. Pfand</td>
+                      <td className="text-right tabular-nums">{fmtEur(toNum(v.depositAmount))}</td>
+                    </tr>
+                  ) : null}
                   <tr>
                     <td className="text-gray-600">Grundpreis</td>
                     <td className="text-right tabular-nums">{bp ? `${bp.unitLabel} = ${fmtEur(bp.price)}` : "–"}</td>
@@ -560,6 +597,61 @@ export default function ArticleForm({
           </div>
         </div>
       </section>
+
+      {/* Pfand */}
+      <section className="card">
+        <h2 className="h2 mb-1">Pfand</h2>
+        <p className="mb-4 text-sm text-gray-500">Das Pfand ist nicht im Verkaufspreis enthalten und steht als „zzgl. … Pfand“ auf dem Regaletikett.</p>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="w-full sm:w-80">
+            <label className="label">Pfand</label>
+            <select
+              className="input"
+              value={depositMode}
+              onChange={(e) => {
+                const m = e.target.value;
+                setDepositMode(m);
+                set("depositAmount", m === "custom" ? v.depositAmount : m);
+              }}
+            >
+              <option value="">kein Pfand</option>
+              {DEPOSIT_PRESETS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+              <option value="custom">Benutzerdefiniert …</option>
+            </select>
+          </div>
+          {depositMode === "custom" && (
+            <div className="w-40">
+              <label className="label">Betrag (€)</label>
+              <input className="input" inputMode="decimal" placeholder="0,50" value={v.depositAmount} onChange={(e) => set("depositAmount", e.target.value)} autoFocus />
+            </div>
+          )}
+          {toNum(v.depositAmount) ? (
+            <span className="badge bg-gray-100 py-1 text-gray-700">Etikett: zzgl. {money(toNum(v.depositAmount)!)} € Pfand</span>
+          ) : null}
+        </div>
+      </section>
+
+      {/* MHD beim Anlegen */}
+      {!v.id && (
+        <section className="card">
+          <h2 className="h2 mb-1 flex items-center gap-2"><CalendarClock size={17} /> MHD & Bestand</h2>
+          <p className="mb-4 text-sm text-gray-500">Optional: gleich die erste Lieferung mit Mindesthaltbarkeitsdatum erfassen. Weitere Chargen später auf der Artikelseite.</p>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <label className="label">MHD</label>
+              <input type="date" name="firstBestBefore" className="input" value={firstMhd.bestBefore} onChange={(e) => setFirstMhd({ ...firstMhd, bestBefore: e.target.value })} />
+            </div>
+            <div>
+              <label className="label">Menge (Stück){firstMhd.bestBefore ? " *" : ""}</label>
+              <input name="firstQuantity" className="input" inputMode="numeric" placeholder="z. B. 24" value={firstMhd.quantity} onChange={(e) => setFirstMhd({ ...firstMhd, quantity: e.target.value })} />
+            </div>
+            <div>
+              <label className="label">Charge / Los-Nr.</label>
+              <input name="firstBatchNo" className="input" value={firstMhd.batchNo} onChange={(e) => setFirstMhd({ ...firstMhd, batchNo: e.target.value })} />
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Lieferant & Lager */}
       <section className="card">
@@ -589,6 +681,7 @@ export default function ArticleForm({
         </label>
       </section>
 
+      {clientError && <p className="alert-err">{clientError}</p>}
       {state.error && <p className="alert-err">{state.error}</p>}
       <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-gray-200 bg-white/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
         <button className="btn btn-primary px-6" disabled={pending || imgBusy}>

@@ -11,7 +11,15 @@ export type ArticleForLabel = {
   contentAmount: string | null;
   contentUnit: string | null;
   salePriceGross: string | null;
+  depositAmount?: string | null;
 };
+
+/** "zzgl. 0,25 € Pfand" – oder null ohne Pfand */
+export function depositText(amount: string | number | null | undefined) {
+  const n = toNum(amount ?? null);
+  if (n === null || n <= 0) return null;
+  return `zzgl. ${n.toFixed(2).replace(".", ",")} € Pfand`;
+}
 
 export function contentText(amount: string | number | null, unit: string | null) {
   const a = toNum(amount);
@@ -34,6 +42,7 @@ export function labelDataFor(a: ArticleForLabel, dateStr: string): LabelData {
     content: contentText(a.contentAmount, a.contentUnit),
     price,
     basePrice: basePriceText(price, a.contentAmount, a.contentUnit),
+    deposit: depositText(a.depositAmount),
     ean: a.ean,
     articleNo: a.articleNo,
     date: dateStr,

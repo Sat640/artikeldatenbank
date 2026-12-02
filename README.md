@@ -13,7 +13,9 @@ Artikelverwaltung für den Laden mit **EAN-Scan**, **Preis- und Margenkalkulatio
   - Ein vorhandener Artikel öffnet sich sofort.
   - Für einen neuen Artikel werden Name, Marke, Inhalt und Bild aus **Open Food Facts** (Lebensmittel) bzw. **Open Beauty Facts** (Kosmetik) vorgeschlagen.
 - **Artikeldaten:** EAN, Name, Marke, Warengruppe, Lieferant, Inhalt/Einheit, MwSt (19 / 7 / 0 %), EK netto, Marge, VK brutto, Produktbild, Mindestbestand und MHD-Warnfrist.
-- **Warengruppe per Plus-Button:** Ein Fenster zeigt alle Warengruppen zum Suchen und Auswählen. Neue lassen sich dort direkt mit Standard-MwSt und -Marge anlegen.
+- **Warengruppe ist Pflicht:** Ein Klick auf das Feld öffnet die angelegten Warengruppen zur Auswahl. MwSt und Standard-Marge der Warengruppe werden übernommen. Neue Warengruppen legt man unter „Warengruppen“ oder eingeklappt im Auswahlfenster an.
+- **Pfand:** 0,25 € (Einweg), 0,08 € (Mehrweg Glas), 0,15 € (Mehrweg) oder ein eigener Betrag. Das Pfand ist nicht im Preis enthalten und steht als „zzgl. 0,25 € Pfand“ auf dem Regaletikett. Der Grundpreis wird ohne Pfand berechnet.
+- **MHD direkt beim Anlegen:** Beim neuen Artikel lassen sich MHD, Menge und Charge der ersten Lieferung gleich miterfassen. Das nächste MHD steht auf der Artikelseite und in der Artikelliste.
 - **Kalkulation wie im Gewerbe:**
   - Alle Einkaufspreise sind netto. EK netto + Marge (% auf den EK) = VK netto, + MwSt = VK brutto.
   - Beispiel: 1,00 € + 60 % = 1,60 € netto, + 7 % MwSt = 1,71 € brutto.

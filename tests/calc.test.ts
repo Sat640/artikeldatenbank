@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { basePrice, priceInfo, saleFromMargin } from "../src/lib/calc";
 import { buildZpl, LABEL_H, LABEL_W } from "../src/lib/label";
-import { basePriceText } from "../src/lib/labeldata";
+import { basePriceText, depositText, labelDataFor } from "../src/lib/labeldata";
 import { isValidGtin } from "../src/lib/ean";
 
 const close = (a: number | null, b: number, eps = 0.005) => assert.ok(a !== null && Math.abs(a - b) < eps, `${a} ≈ ${b}`);
@@ -65,4 +65,18 @@ test("ZPL-Etikett 80×34 mm", () => {
   assert.ok(z.includes("^PQ3,"));
   const evil = buildZpl({ name: "A^XZ~JR", price: 1 }, {});
   assert.ok(!evil.includes("A^XZ") && !evil.includes("~JR"));
+});
+
+test("Pfand auf dem Etikett", () => {
+  assert.equal(depositText("0.25"), "zzgl. 0,25 € Pfand");
+  assert.equal(depositText("0.08"), "zzgl. 0,08 € Pfand");
+  assert.equal(depositText(null), null);
+  assert.equal(depositText("0"), null);
+  const base = { id: 1, name: "Bier", brandName: "X", ean: null, articleNo: null, contentAmount: "330", contentUnit: "ml", salePriceGross: "1.29" };
+  const mit = buildZpl(labelDataFor({ ...base, depositAmount: "0.25" }, "01.01.27"), {});
+  const ohne = buildZpl(labelDataFor({ ...base, depositAmount: null }, "01.01.27"), {});
+  assert.ok(mit.includes("^FDzzgl. 0,25 € Pfand^FS"));
+  assert.ok(!ohne.includes("Pfand"));
+  // Grundpreis ohne Pfand gerechnet: 1,29 € / 0,33 l = 3,91 €/l
+  assert.ok(mit.includes("^FD1 l = 3,91 €^FS"));
 });

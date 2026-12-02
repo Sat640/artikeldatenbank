@@ -3,7 +3,7 @@ import Link from "next/link";
 import { listArticles, getMasterData } from "@/lib/queries";
 import { toNum } from "@/lib/calc";
 import { fmtEur, todayBerlin } from "@/lib/format";
-import { basePriceText, contentText } from "@/lib/labeldata";
+import { basePriceText, contentText, depositText } from "@/lib/labeldata";
 import { getSettings } from "@/lib/settings";
 import MhdBadge from "@/components/MhdBadge";
 import ScanBox from "@/components/ScanBox";
@@ -98,12 +98,18 @@ export default async function ArtikelPage({ searchParams }: { searchParams: Prom
                   <td>
                     <Link href={`/artikel/${a.id}`} className="font-semibold text-gray-900 hover:text-brand-600">{a.name}</Link>
                     <div className="text-xs text-gray-500">{[a.brandName, content].filter(Boolean).join(" · ")}</div>
+                    {a.nextMhd && (
+                      <div className="mt-1 md:hidden">
+                        <MhdBadge date={a.nextMhd} today={today} warnDays={settings.defaultWarnDays} />
+                      </div>
+                    )}
                   </td>
                   <td className="hidden font-mono text-xs md:table-cell">{a.ean ?? "–"}</td>
                   <td className="hidden lg:table-cell">{a.categoryName ?? "–"}</td>
                   <td className="text-right whitespace-nowrap">
                     <div className="font-semibold">{fmtEur(price)}</div>
                     {bp && <div className="text-xs text-gray-500">{bp}</div>}
+                    {depositText(a.depositAmount) && <div className="text-xs text-gray-500">{depositText(a.depositAmount)}</div>}
                   </td>
                   <td className="hidden text-right sm:table-cell">{a.stock}</td>
                   <td className="hidden md:table-cell"><MhdBadge date={a.nextMhd} today={today} warnDays={settings.defaultWarnDays} /></td>

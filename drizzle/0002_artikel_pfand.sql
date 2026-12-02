@@ -1,0 +1,1 @@
+ALTER TABLE "articles" ADD COLUMN "deposit_amount" numeric(6, 2);

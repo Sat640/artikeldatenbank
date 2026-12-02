@@ -6,7 +6,7 @@ import { getSettings } from "@/lib/settings";
 import { requireUser } from "@/lib/auth";
 import { priceInfo, toNum, unitLabel } from "@/lib/calc";
 import { fmtDate, fmtDateTime, fmtEur, fmtNum, fmtPct, todayBerlin } from "@/lib/format";
-import { basePriceText, labelDataFor, labelOptionsFrom, shortDateBerlin } from "@/lib/labeldata";
+import { basePriceText, depositText, labelDataFor, labelOptionsFrom, shortDateBerlin } from "@/lib/labeldata";
 import LabelPrinter from "@/components/LabelPrinter";
 import BatchForm from "@/components/BatchForm";
 import MhdBadge from "@/components/MhdBadge";
@@ -33,6 +33,8 @@ export default async function ArtikelDetail({
   const info = priceInfo(ek, vk, a.vatRate);
   const bp = basePriceText(vk, a.contentAmount, a.contentUnit);
   const stock = batchRows.reduce((s, b) => s + b.quantity, 0);
+  const nextMhd = batchRows.filter((b) => b.quantity > 0 && b.bestBefore).map((b) => b.bestBefore!).sort()[0] ?? null;
+  const deposit = depositText(a.depositAmount);
   const warnDays = a.mhdWarnDays ?? settings.defaultWarnDays;
   const labelData = labelDataFor({ ...a, brandName: row.brandName }, shortDateBerlin());
   const labelOpts = labelOptionsFrom(settings);
@@ -69,7 +71,7 @@ export default async function ArtikelDetail({
         {/* Übersicht */}
         <div className="card lg:col-span-2">
           <div className="grid gap-5 sm:grid-cols-[160px_1fr]">
-            <div className="mx-auto flex aspect-square w-36 items-center justify-center overflow-hidden rounded-md border border-gray-100 bg-white sm:w-auto">
+            <div className="mx-auto flex aspect-square w-36 items-center justify-center self-start overflow-hidden rounded-md border border-gray-100 bg-white sm:w-full">
               {a.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={a.imageUrl} alt="" className="h-full w-full object-contain" />
@@ -80,7 +82,10 @@ export default async function ArtikelDetail({
             <div>
               <div className="mb-3 flex items-end gap-3">
                 <div className="text-4xl font-bold">{fmtEur(vk)}</div>
-                {bp && <div className="pb-1 text-sm text-gray-600">{bp}</div>}
+                <div className="pb-1 text-sm text-gray-600">
+                  {bp && <div>{bp}</div>}
+                  {deposit && <div className="font-medium text-gray-800">{deposit}</div>}
+                </div>
               </div>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
                 <div><dt className="text-gray-500">EAN</dt><dd className="font-mono">{a.ean ?? "–"}</dd></div>
@@ -91,6 +96,8 @@ export default async function ArtikelDetail({
                 <div><dt className="text-gray-500">Rohertrag</dt><dd className={info.profit !== null && info.profit < 0 ? "text-red-600" : ""}>{fmtEur(info.profit)}</dd></div>
                 <div><dt className="text-gray-500">Marge (auf EK)</dt><dd className="font-semibold">{fmtPct(info.marginPercent)}</dd></div>
                 <div><dt className="text-gray-500">MwSt-Betrag</dt><dd>{fmtEur(info.vatAmount)}</dd></div>
+                <div><dt className="text-gray-500">Nächstes MHD</dt><dd><MhdBadge date={nextMhd} today={today} warnDays={warnDays} /></dd></div>
+                <div><dt className="text-gray-500">Pfand</dt><dd>{deposit ? fmtEur(toNum(a.depositAmount)) : "–"}</dd></div>
                 <div><dt className="text-gray-500">Bestand</dt><dd className={a.minStock !== null && stock < a.minStock ? "font-semibold text-red-600" : ""}>{stock}{a.minStock !== null ? ` (min. ${a.minStock})` : ""}</dd></div>
                 <div><dt className="text-gray-500">Lieferant</dt><dd>{row.supplierName ?? "–"}</dd></div>
                 <div><dt className="text-gray-500">Lief.-Art.-Nr.</dt><dd>{a.supplierArticleNo ?? "–"}</dd></div>
