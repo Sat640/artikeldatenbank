@@ -1,4 +1,3 @@
-import { Package } from "lucide-react";
 import { redirect } from "next/navigation";
 import { isDatabaseConfigured } from "@/db";
 import DbMissing from "@/components/DbMissing";
@@ -15,9 +14,10 @@ export default async function LoginPage() {
     <main className="flex min-h-screen items-center justify-center p-4">
       <div className="card w-full max-w-sm">
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-md bg-slate-900 text-white"><Package size={22} strokeWidth={1.75} /></div>
-          <h1 className="h1">Artikeldatenbank</h1>
-          <p className="mt-1 text-sm text-gray-500">Bitte anmelden</p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-singhsmart.png" alt="Singh's Mart – Exotic Food & Cosmetics" width={319} height={101} className="mx-auto h-auto w-64" />
+          <h1 className="sr-only">Anmelden</h1>
+          <p className="mt-4 text-sm text-gray-500">Bitte anmelden</p>
         </div>
         <LoginForm />
       </div>

@@ -26,5 +26,6 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt).*)"],
+  // Logo muss auch ohne Anmeldung (auf der Login-Seite) erreichbar sein
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|logo-singhsmart.png).*)"],
 };
