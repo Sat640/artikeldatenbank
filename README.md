@@ -44,6 +44,7 @@ Artikelverwaltung für den Laden mit **EAN-Scan**, **Preis- und Margenkalkulatio
   - Einzeln oder gesammelt drucken.
   - Die Liste „Etiketten offen“ zeigt automatisch alle Artikel, deren Preis oder Daten sich seit dem letzten Druck geändert haben.
 - Stammdaten für **Marken, Warengruppen, Lieferanten** (mit Kontakt, Kundennummer, Notizen).
+- **Testkasse** (siehe unten): Kasse im Browser und als Windows-Programm, nur für private Tests.
 
 ## Technik
 
@@ -60,6 +61,7 @@ Next.js 15 (React 19) · TypeScript · Tailwind CSS · PostgreSQL (Drizzle ORM).
    - Dann mit dem Projekt verbinden und dabei **Production und Preview** anhaken. Vercel setzt `DATABASE_URL` automatisch.
 4. **Settings → Environment Variables** öffnen und hinzufügen:
    - `SETUP_SECRET` mit einem langen, zufälligen Code (z. B. aus einem Passwort-Generator). Den brauchst du gleich einmal.
+   - Für die Windows-Testkasse: `KASSE_API_KEY` mit mindestens 24 zufälligen Zeichen (siehe „Testkasse“).
    - Empfohlen: `SERPER_API_KEY` für die **Google-Bildersuche** (Konto auf https://serper.dev, 2.500 Suchen gratis, keine Kreditkarte). Ohne diesen Schlüssel findet die Bildsuche nur Produkte aus den freien Produktdatenbanken.
      Alternativ geht auch `BRAVE_SEARCH_API_KEY` (Brave Search API).
 5. **Deployments → ⋯ → Redeploy** ausführen. Wichtig: Neue Umgebungsvariablen gelten erst nach einem neuen Deployment. Beim Build werden die Datenbanktabellen automatisch angelegt.
@@ -92,6 +94,58 @@ Das Etikett wird in **ZPL** erzeugt (203 dpi, 640 × 272 Punkte) und kann auch a
 
 ---
 
+## 🧾 Testkasse
+
+> **TESTKASSE – kein gültiger Beleg.** Die Kasse ist nur für private Tests unter Freunden gedacht. Sie hat keine TSE, keine Finanzamt-Anbindung und darf nicht für echte Verkäufe genutzt werden. Der Hinweis steht auf dem Kassenbildschirm, auf jedem Bon und auf jedem Z-Bericht.
+> Lagerbestand und MHD-Chargen werden durch die Testkasse **nicht** verändert.
+
+### Kasse im Browser (Menü „Kasse“)
+
+- **Kasse** (`/kasse`, alle angemeldeten Benutzer):
+  - Artikel per EAN scannen (Handscanner mit Enter oder Handykamera) oder per Name suchen.
+  - Warenkorb mit Menge +/−, Position entfernen. Das Pfand wird je Stück automatisch dazugerechnet und mit dem MwSt-Satz des Artikels versteuert.
+  - Bezahlen **bar** (Eingabe „gegeben“, Schnellbuttons Passend/5/10/20/50 €, Rückgeld) oder **Karte** (nur als Zahlart, kein Terminal).
+  - Danach erscheint der Bon (80 mm) zum Drucken über den Browser. „Neuer Verkauf“ oder einfach weiterscannen. Das Scanfeld hat danach wieder den Fokus.
+  - Preise, Pfand und MwSt werden beim Abschluss auf dem Server aus der Datenbank gelesen, nicht vom Gerät übernommen.
+- **Verkäufe** (`/kasse/verkaeufe`): alle Bons mit Nr., Zeit, Kassierer, Summe, Zahlart und Z-Status. Bon ansehen/drucken, einzelnen Verkauf löschen. Administratoren können **alle Testverkäufe löschen** (optional mit allen Z-Berichten); Bon- und Z-Nummern beginnen danach wieder bei 1.
+- **Z-Bericht** (`/kasse/z-bericht`): X-Vorschau des offenen Zeitraums, dann „Z-Bericht erstellen“. Der Bericht schließt alle offenen Verkäufe ab und speichert eine Momentaufnahme: Zeitraum, Bon-Anzahl (erste/letzte Nr.), Artikelanzahl, Umsatz, je MwSt-Satz Netto/MwSt/Brutto, Pfand, Bar/Karte, Umsatz je Kassierer und Top-10-Artikel. Alte Z-Berichte lassen sich ansehen und drucken; löschen dürfen nur Administratoren (die Verkäufe werden dann wieder offen).
+
+**Bondrucker:** Im Druckdialog den 80-mm-Bondrucker wählen, Ränder „Keine“, Skalierung 100 %.
+
+### Windows-Programm (`kasse-app/`)
+
+Die Testkasse gibt es auch als eigenes Windows-Programm. Es arbeitet mit einer eigenen SQLite-Datenbank auf dem PC und läuft deshalb auch ohne Internet.
+
+- Die Artikel (EAN, Name, Marke, VK brutto, MwSt, Pfand) werden von der Website geholt: beim Start, alle 5 Minuten und per „Jetzt synchronisieren“. Ohne Internet wird mit dem letzten Stand weitergearbeitet.
+- Verkäufe und Z-Berichte bleiben auf dem PC. Das Programm schreibt nichts in die Artikeldatenbank zurück.
+- Bons und Z-Berichte werden über den Windows-Druckdialog gedruckt (80 mm).
+
+**Installer herunterladen:**
+
+1. Auf GitHub im Repository oben auf **Actions** klicken.
+2. Links **„Testkasse Windows-Installer“** wählen und den obersten Lauf mit grünem Haken öffnen.
+3. Unten bei **Artifacts** auf **„Testkasse-Windows-Installer“** klicken. Das lädt eine ZIP-Datei herunter (Anmeldung bei GitHub nötig).
+4. Die ZIP-Datei entpacken und `Testkasse_…_x64-setup.exe` starten.
+
+Der Installer wird bei jeder Änderung an `kasse-app/` neu gebaut. Über **Actions → Testkasse Windows-Installer → Run workflow** lässt er sich auch von Hand bauen. Wird ein Tag `kasse-v…` (z. B. `kasse-v0.1.0`) gepusht, erscheint der Installer zusätzlich unter **Releases**.
+
+**Windows-Warnung beim ersten Start:** Das Programm ist nicht signiert, deshalb zeigt Windows „Der Computer wurde durch Windows geschützt“ (SmartScreen).
+
+1. Auf **„Weitere Informationen“** klicken.
+2. Dann auf **„Trotzdem ausführen“** klicken.
+
+Erscheint beim Download im Browser eine Warnung, dort „Beibehalten“ wählen. Die Warnung kommt nur beim ersten Start.
+
+**Einrichten:**
+
+1. Bei Vercel die Umgebungsvariable `KASSE_API_KEY` setzen (mind. 24 zufällige Zeichen) und neu deployen.
+2. In der Testkasse unter **Einstellungen** die Website-Adresse (z. B. `https://dein-projekt.vercel.app`) und denselben Schlüssel eintragen. Dort auch die Kassierer-Namen eintragen (einer pro Zeile).
+3. **„Speichern und synchronisieren“** klicken. Oben rechts steht danach die Anzahl der Artikel und der Stand.
+
+Die Schnittstelle `GET /api/kasse/sync` braucht den Header `Authorization: Bearer <KASSE_API_KEY>` und liefert nur aktive Artikel mit Preis.
+
+---
+
 ## Lokal entwickeln
 
 ```bash
@@ -104,7 +158,7 @@ npm run dev                  # http://localhost:3000
 Weitere Befehle:
 
 ```bash
-npm test             # Tests für Kalkulation, Grundpreis und ZPL
+npm test             # Tests für Kalkulation, Grundpreis, ZPL und Testkasse
 npm run typecheck
 npm run lint
 npm run db:generate  # nach Änderungen an src/db/schema.ts neue Migration erzeugen
@@ -124,3 +178,8 @@ npm run db:generate  # nach Änderungen an src/db/schema.ts neue Migration erzeu
 | `src/lib/zebra.ts` | Druck über Zebra Browser Print |
 | `src/app/(app)/` | Alle Seiten hinter dem Login |
 | `src/app/api/lookup` | EAN-Abfrage (eigene DB → Open Food Facts → Open Beauty Facts) |
+| `src/lib/kasse.ts` | Rechenlogik der Testkasse (Cent-Beträge, Pfand, MwSt, Rückgeld, Z-Bericht) – auch von `kasse-app/` genutzt |
+| `src/lib/kassedruck.ts` | Bon und Z-Bericht als 80-mm-HTML – auch von `kasse-app/` genutzt |
+| `src/app/(app)/kasse/` | Kasse, Verkäufe, Z-Bericht (Website) |
+| `src/app/api/kasse/sync` | Artikel für die Windows-Kasse (Bearer-Schlüssel) |
+| `kasse-app/` | Windows-Testkasse (Tauri, SQLite) |

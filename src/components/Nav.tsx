@@ -17,6 +17,9 @@ import {
   LogOut,
   Menu,
   X,
+  ShoppingCart,
+  ReceiptText,
+  FileChartColumn,
   type LucideIcon,
 } from "lucide-react";
 import { logoutAction } from "@/app/login/actions";
@@ -29,6 +32,9 @@ const ITEMS: Item[] = [
   { href: "/artikel", label: "Artikel", icon: Package },
   { href: "/mhd", label: "MHD & Chargen", icon: CalendarClock },
   { href: "/etiketten", label: "Etiketten drucken", icon: Tags },
+  { href: "/kasse", label: "Kasse", icon: ShoppingCart, section: "Kasse" },
+  { href: "/kasse/verkaeufe", label: "Verkäufe", icon: ReceiptText },
+  { href: "/kasse/z-bericht", label: "Z-Bericht", icon: FileChartColumn },
   { href: "/stammdaten/warengruppen", label: "Warengruppen", icon: FolderTree, section: "Stammdaten" },
   { href: "/stammdaten/marken", label: "Marken", icon: BadgeCheck },
   { href: "/lieferanten", label: "Lieferanten", icon: Truck },
@@ -39,7 +45,10 @@ const ITEMS: Item[] = [
 export default function Nav({ user }: { user: { displayName: string; role: string } }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  const matches = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/"));
+  // Bei verschachtelten Einträgen (z. B. /kasse und /kasse/verkaeufe) ist nur der genaueste aktiv
+  const activeHref = ITEMS.filter((i) => matches(i.href)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  const isActive = (href: string) => href === activeHref;
   const items = ITEMS.filter((i) => !i.admin || user.role === "admin");
 
   const links = (

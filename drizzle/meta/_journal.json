@@ -29,6 +29,13 @@
       "when": 1796213848870,
       "tag": "0003_klebe_5mm_tiefer",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796223211070,
+      "tag": "0004_testkasse",
+      "breakpoints": true
     }
   ]
 }
