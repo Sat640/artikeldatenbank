@@ -43,9 +43,12 @@ export default function StartView({
           <Tile icon={Server} label="Server" hint={serverHint} warn={serverWarn} onClick={() => onOpen("server")} />
           <Tile icon={Database} label="Datenbank" hint={dbHint} onClick={() => onOpen("datenbank")} />
         </div>
-        <button type="button" className="btn" onClick={() => onOpen("einstellungen")}>
-          <Settings size={16} /> Einstellungen
-        </button>
+        <div className="flex flex-col items-center gap-2">
+          <button type="button" className="btn" onClick={() => onOpen("einstellungen")}>
+            <Settings size={16} /> Einstellungen
+          </button>
+          <span className="text-xs text-gray-400" data-testid="version">Testkasse Version {__APP_VERSION__}</span>
+        </div>
       </div>
     </div>
   );

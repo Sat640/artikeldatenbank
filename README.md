@@ -143,6 +143,13 @@ Die Testkasse gibt es auch als eigenes Windows-Programm. Es arbeitet mit einer e
 
 Der Installer wird bei jeder Änderung an `kasse-app/` neu gebaut. Über **Actions → Testkasse Windows-Installer → Run workflow** lässt er sich auch von Hand bauen. Wird ein Tag `kasse-v…` (z. B. `kasse-v0.1.0`) gepusht, erscheint der Installer zusätzlich unter **Releases**.
 
+**Neue Version installieren (Update):** Das Programm aktualisiert sich nicht selbst.
+
+1. Wie oben den Installer aus dem **neuesten** Lauf herunterladen. Das ist der oberste Eintrag in der Liste; der Dateiname enthält die Versionsnummer, z. B. `Testkasse_0.2.0_x64-setup.exe`.
+2. Die Testkasse schließen und den neuen Installer starten. Er ersetzt die alte Version. Vorher deinstallieren ist nicht nötig.
+3. Verkäufe, Z-Berichte, Schnelltasten und Einstellungen bleiben erhalten, weil sie getrennt vom Programm gespeichert sind.
+4. Die installierte Version steht unten auf dem Startbildschirm („Testkasse Version …“).
+
 **Windows-Warnung beim ersten Start:** Das Programm ist nicht signiert, deshalb zeigt Windows „Der Computer wurde durch Windows geschützt“ (SmartScreen).
 
 1. Auf **„Weitere Informationen“** klicken.
