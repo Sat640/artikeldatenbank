@@ -26,10 +26,24 @@ export type Settings = {
   apiKey: string;
   cashiers: string[];
   cashier: string;
-  shopName: string;
+  shopName: string; // Ladenname auf dem Bon (eigene Angabe, sonst von der Website)
+  shopNameOverride: string;
+  autoPrint: boolean; // Bon nach dem Abschluss automatisch drucken
   lastSync: string | null;
   lastSyncError: string | null;
 };
+
+export type SettingKey =
+  | "url"
+  | "apiKey"
+  | "cashiers"
+  | "cashier"
+  | "shopName"
+  | "shopNameOverride"
+  | "autoPrint"
+  | "hotkeys"
+  | "lastSync"
+  | "lastSyncError";
 
 const DEFAULT_SHOP = "Singh's Mart";
 
@@ -47,13 +61,15 @@ export async function getSettings(): Promise<Settings> {
     apiKey: m.get("apiKey") ?? "",
     cashiers,
     cashier: cashiers.includes(cashier) ? cashier : cashiers[0],
-    shopName: m.get("shopName") || DEFAULT_SHOP,
+    shopName: m.get("shopNameOverride") || m.get("shopName") || DEFAULT_SHOP,
+    shopNameOverride: m.get("shopNameOverride") ?? "",
+    autoPrint: m.get("autoPrint") === "1",
     lastSync: m.get("lastSync") ?? null,
     lastSyncError: m.get("lastSyncError") || null,
   };
 }
 
-export async function saveSettings(values: Partial<Record<"url" | "apiKey" | "cashiers" | "cashier" | "shopName" | "lastSync" | "lastSyncError", string>>) {
+export async function saveSettings(values: Partial<Record<SettingKey, string>>) {
   await batch(
     Object.entries(values).map(([key, value]) => ({
       sql: "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
@@ -114,6 +130,68 @@ export async function searchArticles(q: string): Promise<KasseArticle[]> {
     [like],
   );
   return rows.map(toArticle);
+}
+
+/** Alle aktiven Artikel (für die Datenbank-Ansicht), optional gefiltert */
+export async function listArticles(q = "", limit = 500): Promise<KasseArticle[]> {
+  const term = q.trim().slice(0, 60);
+  if (!term) return (await select<ArticleRow>("SELECT * FROM articles WHERE active = 1 ORDER BY name COLLATE NOCASE LIMIT ?", [limit])).map(toArticle);
+  const like = `%${term.replace(/[\\%_]/g, (m) => "\\" + m)}%`;
+  const rows = await select<ArticleRow>(
+    `SELECT * FROM articles WHERE active = 1 AND (name LIKE ?1 ESCAPE '\\' OR brand LIKE ?1 ESCAPE '\\' OR ean LIKE ?1 ESCAPE '\\')
+     ORDER BY name COLLATE NOCASE LIMIT ?2`,
+    [like, limit],
+  );
+  return rows.map(toArticle);
+}
+
+export async function dbStats() {
+  const [r] = await select<{ articles: number; sales: number; open: number; z: number }>(
+    `SELECT (SELECT count(*) FROM articles WHERE active = 1) AS articles,
+            (SELECT count(*) FROM sales) AS sales,
+            (SELECT count(*) FROM sales WHERE z_report_id IS NULL) AS open,
+            (SELECT count(*) FROM z_reports) AS z`,
+  );
+  return r;
+}
+
+// ---------------------------------------------------------------- Schnelltasten
+
+export const HOTKEY_COLORS = ["blau", "gruen", "gelb", "rot", "lila", "grau"] as const;
+export type HotkeyColor = (typeof HOTKEY_COLORS)[number];
+export type Hotkey = { articleId: number; label: string; color: HotkeyColor };
+export type HotkeyWithArticle = Hotkey & { article: KasseArticle | null };
+
+export async function getHotkeys(): Promise<Hotkey[]> {
+  const [r] = await select<{ value: string }>("SELECT value FROM settings WHERE key = 'hotkeys'");
+  try {
+    const list = JSON.parse(r?.value ?? "[]") as Hotkey[];
+    return Array.isArray(list)
+      ? list
+          .filter((h) => Number.isInteger(h.articleId))
+          .map((h) => ({
+            articleId: h.articleId,
+            label: typeof h.label === "string" ? h.label.slice(0, 40) : "",
+            color: HOTKEY_COLORS.includes(h.color) ? h.color : "blau",
+          }))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveHotkeys(list: Hotkey[]) {
+  await saveSettings({ hotkeys: JSON.stringify(list) });
+}
+
+/** Schnelltasten mit den aktuellen (synchronisierten) Artikeldaten; nicht mehr vorhandene Artikel → article null */
+export async function hotkeysWithArticles(): Promise<HotkeyWithArticle[]> {
+  const keys = await getHotkeys();
+  if (!keys.length) return [];
+  const ids = keys.map((k) => k.articleId);
+  const rows = await select<ArticleRow>(`SELECT * FROM articles WHERE active = 1 AND id IN (${ids.map(() => "?").join(",")})`, ids);
+  const by = new Map(rows.map((r) => [r.id, toArticle(r)]));
+  return keys.map((k) => ({ ...k, article: by.get(k.articleId) ?? null }));
 }
 
 // ---------------------------------------------------------------- Verkäufe

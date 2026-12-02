@@ -116,6 +116,20 @@ Das Etikett wird in **ZPL** erzeugt (203 dpi, 640 × 272 Punkte) und kann auch a
 
 Die Testkasse gibt es auch als eigenes Windows-Programm. Es arbeitet mit einer eigenen SQLite-Datenbank auf dem PC und läuft deshalb auch ohne Internet.
 
+- **Startbildschirm** mit Logo und drei Kacheln:
+  - **Kasse:** zum Verkaufen.
+  - **Server:** Verbindung zur Artikeldatenbank und Synchronisierung.
+  - **Datenbank:** die lokal gespeicherten Artikel und Kennzahlen.
+- **Kassenbildschirm:**
+  - Links: große **Schnelltasten** für Artikel. Welche Buttons erscheinen, legst du selbst fest, mit eigener Beschriftung, Farbe und Reihenfolge. Darüber gibt es die Namenssuche.
+  - Rechts oben: die **gescannten Artikel** und die Summe.
+  - Rechts unten: der **Nummernblock** mit Enter, C (löschen), Rücktaste und „Menge“, darunter BAR und KARTE.
+  - Unten: eine Leiste mit Start, Einstellungen, Kassierer, Sync-Status, Uhrzeit und Datum.
+- **Bedienung:**
+  - Scannen oder EAN eintippen, dann Enter.
+  - `3` + **Menge**, dann Artikel: 3 Stück. Eine angetippte Zeile im Warenkorb bekommt mit Zahl + **Menge** die neue Menge.
+  - `20` + **BAR**: 20 € gegeben, das Rückgeld wird angezeigt, Enter schließt ab.
+- **Einstellungen** bündeln alles Wichtige: Z-Bericht (X-Vorschau und Abschluss), Bonhistorie, Schnelltasten, Kassierer & Bon (inkl. automatischem Bondruck), Server und Datenbank.
 - Die Artikel (EAN, Name, Marke, VK brutto, MwSt, Pfand) werden von der Website geholt: beim Start, alle 5 Minuten und per „Jetzt synchronisieren“. Ohne Internet wird mit dem letzten Stand weitergearbeitet.
 - Verkäufe und Z-Berichte bleiben auf dem PC. Das Programm schreibt nichts in die Artikeldatenbank zurück.
 - Bons und Z-Berichte werden über den Windows-Druckdialog gedruckt (80 mm).
@@ -139,8 +153,9 @@ Erscheint beim Download im Browser eine Warnung, dort „Beibehalten“ wählen.
 **Einrichten:**
 
 1. Bei Vercel die Umgebungsvariable `KASSE_API_KEY` setzen (mind. 24 zufällige Zeichen) und neu deployen.
-2. In der Testkasse unter **Einstellungen** die Website-Adresse (z. B. `https://dein-projekt.vercel.app`) und denselben Schlüssel eintragen. Dort auch die Kassierer-Namen eintragen (einer pro Zeile).
-3. **„Speichern und synchronisieren“** klicken. Oben rechts steht danach die Anzahl der Artikel und der Stand.
+2. In der Testkasse auf **Server** klicken und die Website-Adresse (z. B. `https://dein-projekt.vercel.app`) sowie denselben Schlüssel eintragen. Dann **„Speichern und synchronisieren“** klicken.
+3. Unter **Einstellungen → Kassierer & Bon** die Kassierer-Namen eintragen (einer pro Zeile).
+4. Unter **Einstellungen → Schnelltasten** (oder in der **Datenbank** mit dem Stern) die Artikel-Buttons für die Kasse festlegen.
 
 Die Schnittstelle `GET /api/kasse/sync` braucht den Header `Authorization: Bearer <KASSE_API_KEY>` und liefert nur aktive Artikel mit Preis.
 

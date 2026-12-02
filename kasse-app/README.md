@@ -10,8 +10,10 @@ Download des fertigen Installers und Einrichtung: siehe Abschnitt „Testkasse�
 
 | Pfad | Inhalt |
 |---|---|
-| `src/App.tsx` | Hauptfenster, Reiter, Synchronisierung (Start, alle 5 Minuten, Button) |
-| `src/components/` | Kasse, Verkäufe, Z-Bericht, Einstellungen |
+| `src/App.tsx` | Bildschirme (Start, Kasse, Server, Datenbank, Einstellungen), Synchronisierung (Start, alle 5 Minuten, Button) |
+| `src/components/StartView.tsx` | Startbildschirm mit Logo und Kacheln |
+| `src/components/KasseView.tsx`, `Numpad.tsx` | Kassenbildschirm: Schnelltasten, Warenkorb, Nummernblock, Fußleiste |
+| `src/components/EinstellungenView.tsx` | Einstellungen: Z-Bericht, Bonhistorie, Schnelltasten, Kassierer & Bon, Server, Datenbank |
 | `src/lib/store.ts` | Verkäufe, Z-Berichte, Artikel in SQLite |
 | `src/lib/sync.ts` | Abruf von `/api/kasse/sync` der Artikeldatenbank |
 | `src/lib/db.ts` | SQLite über Tauri (Rust) bzw. sql.js in der Browser-Vorschau |

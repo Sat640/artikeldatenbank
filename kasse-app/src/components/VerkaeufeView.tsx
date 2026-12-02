@@ -37,7 +37,7 @@ export default function VerkaeufeView({ shopName, active, onOpenZ }: { shopName:
       <div className="space-y-4">
         <div>
           <button type="button" className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-800" onClick={() => setDetail(null)}>
-            <ChevronLeft size={15} /> Verkäufe
+            <ChevronLeft size={15} /> Bonhistorie
           </button>
           <h1 className="h1">Bon-Nr. {detail.no}</h1>
         </div>
@@ -54,7 +54,7 @@ export default function VerkaeufeView({ shopName, active, onOpenZ }: { shopName:
   return (
     <div className="space-y-4">
       <h1 className="h1">
-        Verkäufe <span className="text-base font-normal text-gray-500">({rows.length} Bons, davon {open} offen)</span>
+        Bonhistorie <span className="text-base font-normal text-gray-500">({rows.length} Bons, davon {open} offen)</span>
       </h1>
       {msg && <p className="alert-ok">{msg}</p>}
       <div className="card overflow-x-auto p-0 sm:p-0">
