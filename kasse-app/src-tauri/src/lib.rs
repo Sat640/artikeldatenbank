@@ -260,6 +260,35 @@ mod tests {
     }
 
     #[test]
+    fn bon_loeschen_nummeriert_neu() {
+        // dieselben Anweisungen wie deleteSaleStatements() in src/lib/store.ts
+        let mut conn = db();
+        for _ in 0..3 {
+            sale(&mut conn);
+        }
+        let id = 2;
+        let stmts = [
+            st("PRAGMA defer_foreign_keys = ON", json!([])),
+            st("UPDATE sales SET cancelled_by = NULL WHERE cancelled_by = ?", json!([id])),
+            st("UPDATE sales SET ref_sale_id = NULL WHERE ref_sale_id = ?", json!([id])),
+            st("DELETE FROM sale_items WHERE sale_id = ?", json!([id])),
+            st("DELETE FROM sales WHERE id = ?", json!([id])),
+            st("UPDATE sales SET id = -(id - 1) WHERE id > ?", json!([id])),
+            st("UPDATE sales SET id = -id WHERE id < 0", json!([])),
+            st("UPDATE sale_items SET sale_id = sale_id - 1 WHERE sale_id > ?", json!([id])),
+            st("UPDATE sales SET ref_sale_id = ref_sale_id - 1 WHERE ref_sale_id > ?", json!([id])),
+            st("UPDATE sales SET cancelled_by = cancelled_by - 1 WHERE cancelled_by > ?", json!([id])),
+            st("UPDATE sqlite_sequence SET seq = (SELECT COALESCE(max(id), 0) FROM sales) WHERE name = 'sales'", json!([])),
+        ];
+        run_batch(&mut conn, &stmts).unwrap();
+        let ids = select_rows(&conn, "SELECT id FROM sales ORDER BY id", &[]).unwrap();
+        assert_eq!(ids.iter().map(|r| r["id"].clone()).collect::<Vec<_>>(), vec![json!(1), json!(2)]);
+        let items = select_rows(&conn, "SELECT count(*) AS n FROM sale_items WHERE sale_id = 2", &[]).unwrap();
+        assert_eq!(items[0]["n"], json!(2));
+        assert_eq!(sale(&mut conn), 3); // nächste Nummer ohne Lücke
+    }
+
+    #[test]
     fn ungueltiger_verweis_wird_abgelehnt() {
         let mut conn = db();
         let r = run_batch(&mut conn, &[st("INSERT INTO settings (key, value) VALUES (?, ?)", json!([{ "$ref": 3 }, "x"]))]);

@@ -1,4 +1,4 @@
-import { Delete, Lock, LogIn, ShieldCheck, User as UserIcon } from "lucide-react";
+import { ArrowLeft, Delete, House, Lock, LogIn, ShieldCheck, User as UserIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { fmtClock, fmtDay, useNow } from "../lib/useNow";
 import { DEFAULT_PIN, ROLE_LABEL, login, type User } from "../lib/users";
@@ -15,13 +15,17 @@ const initials = (n: string) =>
 export default function LoginView({
   users,
   locked,
+  home = false,
   lastUserId,
   onLogin,
+  onCancel,
 }: {
   users: User[];
   locked: boolean;
+  home?: boolean; // aus der Kasse zur Startseite
   lastUserId: number | null;
   onLogin: (u: User, defaultPin: boolean) => void;
+  onCancel?: () => void;
 }) {
   const now = useNow();
   const active = users.filter((u) => u.active);
@@ -48,16 +52,20 @@ export default function LoginView({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!selected) return;
+      if (/^\d$/.test(e.key) || ["Backspace", "Enter", "Escape"].includes(e.key)) e.preventDefault();
       if (/^\d$/.test(e.key)) {
         setError(null);
         setPin((p) => (p + e.key).slice(0, 8));
       } else if (e.key === "Backspace") setPin((p) => p.slice(0, -1));
       else if (e.key === "Enter") submit(pin);
-      else if (e.key === "Escape") setPin("");
+      else if (e.key === "Escape") {
+        if (pin) setPin("");
+        else onCancel?.();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selected, pin, submit]);
+  }, [selected, pin, submit, onCancel]);
 
   const press = (k: string) => {
     setError(null);
@@ -85,9 +93,9 @@ export default function LoginView({
         <div className="w-full max-w-md">
           <div className="mb-6 text-center">
             <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-600 text-white">
-              {locked ? <Lock size={22} /> : <LogIn size={22} />}
+              {home ? <House size={22} /> : locked ? <Lock size={22} /> : <LogIn size={22} />}
             </span>
-            <h1 className="text-2xl font-semibold text-slate-900">{locked ? "Kasse gesperrt" : "Anmelden"}</h1>
+            <h1 className="text-2xl font-semibold text-slate-900">{home ? "Zur Startseite" : locked ? "Kasse gesperrt" : "Anmelden"}</h1>
             <p className="text-sm text-gray-500">{selected ? `PIN für ${selected.name} eingeben` : "Bitte wählen Sie Ihren Namen."}</p>
           </div>
 
@@ -152,6 +160,11 @@ export default function LoginView({
               </div>
               <p className="text-center text-xs text-gray-500">Tastatur geht auch: Ziffern und Enter.</p>
             </div>
+          )}
+          {onCancel && (
+            <button type="button" className="btn mx-auto mt-4 flex" onClick={onCancel}>
+              <ArrowLeft size={16} /> Zurück zur Kasse
+            </button>
           )}
         </div>
       </div>

@@ -119,15 +119,18 @@ Die Kasse gibt es auch als eigenes Windows-Programm. Es arbeitet mit einer eigen
 > **Noch ohne TSE:** Ab Version 0.4 zeigt das Windows-Programm keinen Testkassen-Hinweis mehr auf Bon, Z-Bericht und Bildschirm. Eine TSE ist aber noch nicht angebunden. Bis dahin sind die Bons keine gültigen Kassenbelege und das Programm darf nicht für echte Verkäufe genutzt werden. Die Kasse auf der Website bleibt als Testkasse gekennzeichnet.
 
 - **Anmeldung mit PIN:** Jeder Kassierer meldet sich mit Namen und PIN an. Rollen *Administrator* und *Kassierer*, Rechte für Kassierer einstellbar (Rabatte, Höchstrabatt, Preis ändern, Storno, Retoure, Kassenbuch, Z-Bericht, Statistik …). Sperren per Knopf oder F12, automatische Sperre nach einstellbarer Zeit. Beim ersten Start ist die PIN **0000** – bitte unter *Einstellungen → Mein Konto* ändern.
-- **Modernes Design** mit Seitenleiste (Start, Kasse, Bons, Berichte, Kassenbuch, Statistik, Artikel, Server, Einstellungen), Hell- und Dunkelmodus und wählbarer Schriftgröße.
-- **Start:** Logo, Kacheln *Kasse*, *Server*, *Datenbank* und die Tageszahlen (Umsatz, Bons, Ø Bon, Kassenbestand).
+- **Vollbild:** Das Programm startet im Vollbild. F11 schaltet um, „Beenden“ in der Seitenleiste schließt das Programm.
+- **Modernes Design** mit Seitenleiste (Start, Bons, Berichte, Kassenbuch, Statistik, Artikel, Server, Einstellungen), Hell- und Dunkelmodus und wählbarer Schriftgröße.
+- **Start:** Logo, Kacheln *Kasse*, *Server*, *Datenbank* und die Tageszahlen (Umsatz, Bons, Ø Bon, Kassenbestand). Die Kasse wird nur hier über die Kachel gestartet.
+- **Im Verkaufsbildschirm** gibt es keine Seitenleiste. Unten links führt **Home** zur Startseite – erst nach Eingabe der PIN („Zurück zur Kasse“ geht ohne PIN).
 - **Kasse:**
   - Links Suche, Funktionstasten und Schnelltasten (frei einstellbar, mit Gruppen-Reitern, Farben und drei Größen).
   - Rechts der Warenkorb, die Summe und der Nummernblock mit BAR und KARTE; unten eine Leiste mit Kassierer, Sync, Uhrzeit und Datum.
-  - Funktionen: Rabatt auf eine Position oder den ganzen Bon (Prozent oder Betrag), Preis ändern, freier Artikel mit MwSt-Wahl, Leergut-Rücknahme, Bon parken und fortsetzen, letzten Bon nachdrucken.
+  - Funktionen: Rabatt auf eine Position oder den ganzen Bon (Prozent oder Betrag), Preis ändern, freier Artikel mit MwSt-Wahl, Leergut-Rücknahme, Bon parken (ein Klick, ohne Notiz), letzten Bon nachdrucken.
+  - **Geparkte Bons:** Fenster mit allen geparkten Bons; ein Klick zeigt rechts Betrag und Artikel mit den Knöpfen *Abkassieren*, *Bearbeiten* (weiter scannen) und *Löschen*.
   - Bezahlen bar (mit Schnellbeträgen und Rückgeld), mit Karte oder gemischt (Teil Karte, Rest bar). Negative Summen (z. B. Leergut) werden ausgezahlt.
   - Tastenkürzel F2–F9 und F12 (Übersicht unter *Einstellungen → Tastenkürzel*).
-- **Bonhistorie:** Filter nach Zeitraum, Kassierer, Zahlart, Art und Status, Suche nach Bon-Nr., EAN oder Artikel, Detailansicht mit Druck, **Storno** (ganzer Bon) und **Retoure** (einzelne Mengen), Export als CSV.
+- **Bonhistorie:** Wird ein Bon gelöscht (nur Administrator, nur für Testdaten), rücken die folgenden Bons nach, damit die Nummern lückenlos bleiben. Filter nach Zeitraum, Kassierer, Zahlart, Art und Status, Suche nach Bon-Nr., EAN oder Artikel, Detailansicht mit Druck, **Storno** (ganzer Bon) und **Retoure** (einzelne Mengen), Export als CSV.
 - **Berichte:** X-Bericht, Kassensturz mit Zählprotokoll (Scheine und Münzen), Z-Bericht mit Kassenbestand (Soll, gezählt, Differenz), Stornos und Rabatten, Liste aller Z-Berichte, CSV-Export.
 - **Kassenbuch:** Anfangsbestand, Einlagen und Entnahmen mit Grund, Soll-Bestand und Zwischenzählung.
 - **Statistik:** Umsatz, Bons, Ø Bon, Artikel, Stornos; Umsatz je Stunde bzw. Tag als Diagramm oder Tabelle; Top-10-Artikel, Zahlarten, Kassierer, MwSt; Zeiträume von heute bis eigener Zeitraum.
@@ -149,7 +152,7 @@ Der Installer wird bei jeder Änderung an `kasse-app/` neu gebaut. Über **Actio
 
 **Neue Version installieren (Update):** Das Programm aktualisiert sich nicht selbst.
 
-1. Wie oben den Installer aus dem **neuesten** Lauf herunterladen. Das ist der oberste Eintrag in der Liste; der Dateiname enthält die Versionsnummer, z. B. `Testkasse_0.5.0_x64-setup.exe`.
+1. Wie oben den Installer aus dem **neuesten** Lauf herunterladen. Das ist der oberste Eintrag in der Liste; der Dateiname enthält die Versionsnummer, z. B. `Testkasse_0.6.0_x64-setup.exe`.
 2. Die Testkasse schließen und den neuen Installer starten. Er ersetzt die alte Version. Vorher deinstallieren ist nicht nötig.
 3. Verkäufe, Z-Berichte, Schnelltasten und Einstellungen bleiben erhalten, weil sie getrennt vom Programm gespeichert sind.
 4. Die installierte Version steht unten auf dem Startbildschirm („Testkasse Version …“).

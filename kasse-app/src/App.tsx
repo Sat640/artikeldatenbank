@@ -15,6 +15,7 @@ import { can as canDo, getSetting, getSettings, saveSettings, type SettingKey, t
 import { articleCount } from "./lib/store";
 import { SYNC_INTERVAL_MS, syncArticles } from "./lib/sync";
 import { ensureUsers, listUsers, type User } from "./lib/users";
+import { toggleFullscreen } from "./lib/window";
 import LoginView from "./ui/LoginView";
 import Shell from "./ui/Shell";
 import { ToastProvider, useToast } from "./ui/ui";
@@ -43,6 +44,7 @@ function Root() {
   const [dataVersion, setDataVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [systemDark, setSystemDark] = useState(() => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false);
+  const [homeRequest, setHomeRequest] = useState(false);
   const syncingRef = useRef(false);
   const lastActivity = useRef(Date.now());
 
@@ -109,7 +111,17 @@ function Root() {
     document.documentElement.style.fontSize = settings?.uiScale === "gross" ? "17.5px" : "16px";
   }, [dark, settings?.uiScale]);
 
-  const lock = useCallback(() => setUser(null), []);
+  // Fokus vom Knopf nehmen, sonst löst Enter bei der PIN-Eingabe den Knopf erneut aus
+  const blur = () => (document.activeElement as HTMLElement | null)?.blur?.();
+  const lock = useCallback(() => {
+    blur();
+    setUser(null);
+  }, []);
+  const goHome = useCallback(() => {
+    blur();
+    setHomeRequest(true);
+    setUser(null);
+  }, []);
 
   // automatische Sperre nach Inaktivität
   useEffect(() => {
@@ -127,12 +139,15 @@ function Root() {
     };
   }, [user, settings?.autoLockMinutes]);
 
-  // F12 sperrt überall
+  // F12 sperrt überall, F11 schaltet Vollbild um
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "F12" && user) {
         e.preventDefault();
         lock();
+      } else if (e.key === "F11") {
+        e.preventDefault();
+        toggleFullscreen();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -154,8 +169,12 @@ function Root() {
 
   const onLogin = useCallback(
     (u: User, defaultPin: boolean) => {
-      // anderer Benutzer als vorher → Seite "Start", gleicher Benutzer → weiter, wo er war
-      if (sessionUser && sessionUser.id !== u.id) setPage("start");
+      // „Home“ aus der Kasse oder anderer Benutzer → Startseite, sonst weiter, wo er war
+      if (homeRequest || (sessionUser && sessionUser.id !== u.id)) {
+        setPage("start");
+        setPageArg(undefined);
+      }
+      setHomeRequest(false);
       setUser(u);
       setSessionUser(u);
       setLastUserId(u.id);
@@ -163,7 +182,7 @@ function Root() {
       saveSettings({ lastUserId: String(u.id) });
       toast(defaultPin ? "warn" : "ok", defaultPin ? `Willkommen, ${u.name}. Bitte die Standard-PIN 0000 unter Einstellungen → Mein Konto ändern.` : `Willkommen, ${u.name}.`);
     },
-    [sessionUser, toast],
+    [sessionUser, homeRequest, toast],
   );
 
   const state: AppState | null = useMemo(() => {
@@ -183,8 +202,9 @@ function Root() {
       sync,
       navigate,
       lock,
+      goHome,
     };
-  }, [settings, sessionUser, count, dataVersion, syncing, syncStatus, storage, save, reload, bump, sync, navigate, lock]);
+  }, [settings, sessionUser, count, dataVersion, syncing, syncStatus, storage, save, reload, bump, sync, navigate, lock, goHome]);
 
   if (error) return <div className="p-8"><p className="alert-err">Die lokale Datenbank konnte nicht geöffnet werden: {error}</p></div>;
   if (!settings) return <div className="flex h-full items-center justify-center text-sm text-gray-500">Kasse wird gestartet …</div>;
@@ -209,7 +229,23 @@ function Root() {
           </Shell>
         </AppCtx.Provider>
       )}
-      {!user && <LoginView users={users} locked={!!sessionUser} lastUserId={lastUserId} onLogin={onLogin} />}
+      {!user && (
+        <LoginView
+          users={users}
+          locked={!!sessionUser}
+          home={homeRequest}
+          lastUserId={lastUserId}
+          onLogin={onLogin}
+          onCancel={
+            homeRequest && sessionUser
+              ? () => {
+                  setHomeRequest(false);
+                  setUser(sessionUser);
+                }
+              : undefined
+          }
+        />
+      )}
     </>
   );
 }

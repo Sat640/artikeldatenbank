@@ -21,6 +21,7 @@ export type AppState = {
   sync: () => Promise<void>;
   navigate: (page: Page, arg?: string | number) => void;
   lock: () => void;
+  goHome: () => void; // aus der Kasse zur Startseite – nur mit PIN
 };
 
 export type Page = "start" | "kasse" | "bons" | "berichte" | "kassenbuch" | "statistik" | "artikel" | "server" | "einstellungen";

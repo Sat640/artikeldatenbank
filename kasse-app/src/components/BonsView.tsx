@@ -230,11 +230,11 @@ export default function BonsView({ openId }: { openId: number | null }) {
                   className="btn btn-sm ml-auto text-red-600"
                   title="Nur für Testdaten"
                   onClick={async () => {
-                    if (!confirm(`Bon-Nr. ${detail.no} endgültig löschen? Nur für Testdaten gedacht – für echte Verkäufe „Stornieren“ verwenden.`)) return;
+                    if (!confirm(`Bon-Nr. ${detail.no} endgültig löschen? Die nachfolgenden Bons rücken eine Nummer auf, damit keine Lücke entsteht. Nur für Testdaten – für echte Verkäufe „Stornieren“ verwenden.`)) return;
                     await deleteSale(detail.no);
                     setDetail(null);
                     app.bump();
-                    toast("ok", "Bon gelöscht.");
+                    toast("ok", "Bon gelöscht, Bon-Nummern neu durchnummeriert.");
                   }}
                 >
                   <Trash2 size={14} /> Löschen

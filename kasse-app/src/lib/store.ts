@@ -456,12 +456,30 @@ export async function salesInRange(from: string, to: string): Promise<ZSale[]> {
   return sales.map((s) => toZSale(s, items.get(s.id) ?? []));
 }
 
-/** Einzelnen Bon löschen (nur Administrator; für Testdaten) */
-export async function deleteSale(id: number) {
-  await batch([
+/**
+ * Einzelnen Bon löschen (nur Administrator; für Testdaten). Die folgenden Bons rücken nach,
+ * damit die Bon-Nummern lückenlos bleiben (z. B. 1, 2, 3 → Bon 2 löschen → 1, 2).
+ */
+export function deleteSaleStatements(id: number): Stmt[] {
+  return [
+    // Fremdschlüssel erst am Ende der Transaktion prüfen (Nummern werden kurz verschoben)
+    { sql: "PRAGMA defer_foreign_keys = ON" },
     { sql: "UPDATE sales SET cancelled_by = NULL WHERE cancelled_by = ?", params: [id] },
+    { sql: "UPDATE sales SET ref_sale_id = NULL WHERE ref_sale_id = ?", params: [id] },
+    { sql: "DELETE FROM sale_items WHERE sale_id = ?", params: [id] },
     { sql: "DELETE FROM sales WHERE id = ?", params: [id] },
-  ]);
+    // in zwei Schritten (über negative Zahlen), damit keine Nummer doppelt vorkommt
+    { sql: "UPDATE sales SET id = -(id - 1) WHERE id > ?", params: [id] },
+    { sql: "UPDATE sales SET id = -id WHERE id < 0" },
+    { sql: "UPDATE sale_items SET sale_id = sale_id - 1 WHERE sale_id > ?", params: [id] },
+    { sql: "UPDATE sales SET ref_sale_id = ref_sale_id - 1 WHERE ref_sale_id > ?", params: [id] },
+    { sql: "UPDATE sales SET cancelled_by = cancelled_by - 1 WHERE cancelled_by > ?", params: [id] },
+    { sql: "UPDATE sqlite_sequence SET seq = (SELECT COALESCE(max(id), 0) FROM sales) WHERE name = 'sales'" },
+  ];
+}
+
+export async function deleteSale(id: number) {
+  await batch(deleteSaleStatements(id));
 }
 
 /** Alle Verkäufe löschen; Bon-Nummern (und ggf. Z-Nummern) beginnen danach wieder bei 1. */

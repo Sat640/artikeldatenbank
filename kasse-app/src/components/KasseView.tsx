@@ -47,11 +47,11 @@ import { completeSale, deleteParked, hotkeysWithArticles, lastReceipt, listParke
 import { fmtClock, fmtDay, useNow } from "../lib/useNow";
 import { beep, keepFocus, useToast } from "../ui/ui";
 import BonPreview from "./BonPreview";
-import { DiscountDialog, FreeItemDialog, LeergutDialog, ParkDialog, ParkedDialog, PriceDialog } from "./KasseDialogs";
+import { DiscountDialog, FreeItemDialog, LeergutDialog, ParkedDialog, PriceDialog } from "./KasseDialogs";
 import Numpad, { type PadKey } from "./Numpad";
 
 type Mode = "sale" | "pay" | "done";
-type Dialog = "rabatt" | "bonrabatt" | "preis" | "frei" | "leergut" | "park" | "parked" | null;
+type Dialog = "rabatt" | "bonrabatt" | "preis" | "frei" | "leergut" | "parked" | null;
 
 export const HOTKEY_CLASS: Record<HotkeyColor, string> = {
   blau: "bg-blue-600 text-white hover:bg-blue-700 border-blue-700",
@@ -317,6 +317,15 @@ export default function KasseView({ active }: { active: boolean }) {
     focusInput();
   };
 
+  const parkNow = async () => {
+    if (!lines.length) return;
+    await parkSale(app.user.name, { lines, cartDiscount }, null);
+    reset();
+    setParkedCount((n) => n + 1);
+    toast("ok", "Bon geparkt.");
+    focusInput();
+  };
+
   const can = app.can;
   const isAdmin = app.user.role === "admin";
   const open = (d: Dialog) => {
@@ -331,7 +340,7 @@ export default function KasseView({ active }: { active: boolean }) {
       const map: Record<string, () => void> = {
         F2: () => searchRef.current?.focus(),
         F3: () => can("freierArtikel") && setDialog("frei"),
-        F4: () => mode === "sale" && lines.length && setDialog("park"),
+        F4: () => mode === "sale" && lines.length && parkNow(),
         F5: () => startPay("bar"),
         F6: () => s.cardEnabled && startPay("karte"),
         F7: () => can("leergut") && setDialog("leergut"),
@@ -395,7 +404,7 @@ export default function KasseView({ active }: { active: boolean }) {
                   <ActionButton icon={Tag} label="Preis ändern" onClick={() => open("preis")} disabled={target === null || !can("preis") || !!lines[target ?? -1]?.free || !!lines[target ?? -1]?.leergut} />
                   <ActionButton icon={PackagePlus} label="Freier Artikel" kbd="F3" onClick={() => open("frei")} disabled={!can("freierArtikel")} />
                   <ActionButton icon={Recycle} label="Leergut" kbd="F7" onClick={() => open("leergut")} disabled={!can("leergut")} />
-                  <ActionButton icon={PauseCircle} label="Parken" kbd="F4" onClick={() => open("park")} disabled={!lines.length} />
+                  <ActionButton icon={PauseCircle} label="Parken" kbd="F4" onClick={() => mode === "sale" && parkNow()} disabled={!lines.length || mode !== "sale"} />
                   <ActionButton icon={Archive} label="Geparkt" onClick={() => setDialog("parked")} badge={parkedCount} disabled={!parkedCount} />
                   <ActionButton
                     icon={Printer}
@@ -688,11 +697,8 @@ export default function KasseView({ active }: { active: boolean }) {
 
           {/* ---------- Fußleiste ---------- */}
           <footer className="flex flex-wrap items-center gap-2 bg-ink px-3 py-2 text-sm text-ink-muted">
-            <button type="button" className="btn btn-sm border-ink-line bg-ink-soft text-white hover:bg-ink-line" onClick={() => app.navigate("start")}>
-              <House size={15} /> Start
-            </button>
-            <button type="button" className="btn btn-sm border-ink-line bg-ink-soft text-white hover:bg-ink-line" onClick={() => app.navigate("einstellungen")}>
-              <Settings size={15} /> Einstellungen
+            <button type="button" className="btn border-ink-line bg-ink-soft px-4 text-white hover:bg-ink-line" onClick={app.goHome} title="Zur Startseite (mit PIN)">
+              <House size={17} /> Home
             </button>
             <span className="ml-2 text-xs">Kassierer</span>
             <span className="font-semibold text-white">{app.user.name}</span>
@@ -779,20 +785,19 @@ export default function KasseView({ active }: { active: boolean }) {
             )}
           </div>
 
-          <div className="bg-ink px-4 py-2.5 text-white">
-            {mode !== "done" && (totals.discount > 0 || cartDiscount) && (
-              <div className="flex justify-between text-xs text-ink-muted">
-                <span>
-                  Rabatt{cartDiscount ? ` (Bon ${cartDiscount.kind === "prozent" ? `${String(cartDiscount.value).replace(".", ",")} %` : fmtCents(cartDiscount.value)})` : ""}
-                </span>
-                <span className="text-red-300 tabular-nums">−{fmtCents(totals.discount)}</span>
-              </div>
-            )}
-            <div className="flex items-baseline justify-between">
-              <span className="text-xs font-semibold tracking-wider text-ink-muted uppercase">{payout && mode !== "done" ? "Auszahlung" : "Summe"}</span>
-              {totals.deposit !== 0 && mode !== "done" && <span className="text-xs text-ink-muted">inkl. {fmtCents(totals.deposit)} Pfand</span>}
+          {/* Summe: eine schmale Zeile, damit mehr gescannte Artikel sichtbar sind */}
+          <div className="flex items-center gap-3 bg-ink px-4 py-1.5 text-white">
+            <div className="min-w-0 leading-tight">
+              <div className="text-xs font-semibold tracking-wider text-ink-muted uppercase">{payout && mode !== "done" ? "Auszahlung" : "Summe"}</div>
+              {mode !== "done" && (totals.discount > 0 || totals.deposit !== 0) && (
+                <div className="truncate text-[11px] text-ink-muted">
+                  {totals.discount > 0 && <span className="text-red-300">Rabatt −{fmtCents(totals.discount)}</span>}
+                  {totals.discount > 0 && totals.deposit !== 0 && " · "}
+                  {totals.deposit !== 0 && <>Pfand {fmtCents(totals.deposit)}</>}
+                </div>
+              )}
             </div>
-            <div className="text-right text-4xl font-bold tabular-nums xl:text-5xl" data-testid="summe">
+            <div className="ml-auto text-3xl font-bold tabular-nums" data-testid="summe">
               {fmtCents(mode === "done" && receipt ? saleTotals(receipt.lines).total : totals.total)}
             </div>
           </div>
@@ -931,22 +936,6 @@ export default function KasseView({ active }: { active: boolean }) {
           }}
         />
       )}
-      {dialog === "park" && (
-        <ParkDialog
-          onClose={() => {
-            setDialog(null);
-            focusInput();
-          }}
-          onPark={async (note) => {
-            await parkSale(app.user.name, { lines, cartDiscount }, note || null);
-            reset();
-            setDialog(null);
-            setParkedCount((n) => n + 1);
-            toast("ok", "Bon geparkt.");
-            focusInput();
-          }}
-        />
-      )}
       {dialog === "parked" && (
         <ParkedDialog
           onClose={() => {
@@ -956,8 +945,9 @@ export default function KasseView({ active }: { active: boolean }) {
           onDelete={async (p) => {
             await deleteParked(p.id);
             setParkedCount((n) => Math.max(0, n - 1));
+            toast("ok", "Geparkter Bon gelöscht.");
           }}
-          onResume={async (p) => {
+          onResume={async (p, pay) => {
             if (lines.length && mode === "sale") {
               if (!confirm("Der aktuelle Warenkorb wird dafür geparkt. Fortfahren?")) return;
               await parkSale(app.user.name, { lines, cartDiscount }, null);
@@ -968,7 +958,13 @@ export default function KasseView({ active }: { active: boolean }) {
             setCartDiscount(p.data.cartDiscount);
             setDialog(null);
             listParked().then((l) => setParkedCount(l.length));
-            toast("ok", "Geparkter Bon fortgesetzt.");
+            if (pay) {
+              // direkt abkassieren
+              const t = saleTotals(finalizeLines(p.data.lines, p.data.cartDiscount)).total;
+              setPayment("bar");
+              setMode("pay");
+              setMsg(t < 0 ? null : { type: "info", text: "Betrag eingeben oder Schnellbetrag wählen." });
+            } else toast("ok", "Geparkter Bon geöffnet – weiter scannen.");
             focusInput();
           }}
         />

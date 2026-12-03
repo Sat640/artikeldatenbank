@@ -1,6 +1,6 @@
-import { Archive, BadgePercent, Euro, PackagePlus, PauseCircle, PlayCircle, Recycle, Tag, Trash2 } from "lucide-react";
+import { Archive, BadgePercent, Banknote, Euro, PackagePlus, Recycle, ScanLine, Tag, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { discountAmount, fmtCents, parseEuro, type DiscountRule } from "@shared/kasse";
+import { discountAmount, finalizeLines, fmtCents, lineTotal, parseEuro, type DiscountRule } from "@shared/kasse";
 import { fmtDateTimeDe } from "@shared/kassedruck";
 import { listParked, type Parked } from "../lib/store";
 import { Field, Modal, Segmented } from "../ui/ui";
@@ -289,77 +289,100 @@ export function LeergutDialog({ defaultVat, onAdd, onClose }: { defaultVat: numb
   );
 }
 
-// ---------------------------------------------------------------- Parken
+// ---------------------------------------------------------------- Geparkte Bons
 
-export function ParkDialog({ onPark, onClose }: { onPark: (note: string) => void; onClose: () => void }) {
-  const [note, setNote] = useState("");
-  const ref = useAutofocus<HTMLInputElement>();
-  return (
-    <Modal
-      title="Bon parken"
-      icon={PauseCircle}
-      onClose={onClose}
-      footer={
-        <>
-          <button type="button" className="btn" onClick={onClose}>
-            Abbrechen
-          </button>
-          <button type="button" className="btn btn-primary" onClick={() => onPark(note.trim())}>
-            Parken
-          </button>
-        </>
-      }
-    >
-      <Field label="Notiz (optional)" hint="Z. B. Name des Kunden. Der Bon kann später fortgesetzt werden." htmlFor="park-note">
-        <input id="park-note" ref={ref} className="input" maxLength={60} value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === "Enter" && onPark(note.trim())} />
-      </Field>
-    </Modal>
-  );
-}
-
-export function ParkedDialog({ onResume, onDelete, onClose }: { onResume: (p: Parked) => void; onDelete: (p: Parked) => void; onClose: () => void }) {
+export function ParkedDialog({ onResume, onDelete, onClose }: { onResume: (p: Parked, pay: boolean) => void; onDelete: (p: Parked) => void; onClose: () => void }) {
   const [list, setList] = useState<Parked[] | null>(null);
+  const [sel, setSel] = useState<number | null>(null);
   useEffect(() => {
-    listParked().then(setList);
+    listParked().then((l) => {
+      setList(l);
+      setSel(l[0]?.id ?? null);
+    });
   }, []);
+  const p = list?.find((x) => x.id === sel) ?? null;
+  const lines = p ? finalizeLines(p.data.lines, p.data.cartDiscount) : [];
+  const time = (iso: string) => new Date(iso).toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
   return (
-    <Modal title="Geparkte Bons" icon={Archive} onClose={onClose} width="max-w-2xl">
+    <Modal title="Geparkte Bons" icon={Archive} onClose={onClose} width="max-w-4xl">
       {!list ? (
         <p className="text-sm text-gray-500">Lädt …</p>
       ) : list.length === 0 ? (
-        <p className="py-6 text-center text-sm text-gray-500">Keine geparkten Bons.</p>
+        <p className="py-10 text-center text-sm text-gray-500">Keine geparkten Bons.</p>
       ) : (
-        <ul className="divide-y divide-gray-100">
-          {list.map((p) => (
-            <li key={p.id} className="flex items-center gap-3 py-3">
-              <div className="min-w-0 flex-1">
-                <div className="font-medium text-slate-900">
-                  {p.note || `Bon von ${p.cashier}`} <span className="text-sm font-normal text-gray-500">· {p.items} Artikel</span>
+        <div className="grid min-h-[420px] grid-cols-[280px_1fr] gap-4">
+          <ul className="space-y-1.5 overflow-y-auto pr-1" aria-label="Geparkte Bons">
+            {list.map((x, i) => (
+              <li key={x.id}>
+                <button
+                  type="button"
+                  onClick={() => setSel(x.id)}
+                  aria-current={sel === x.id}
+                  className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition ${
+                    sel === x.id ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500/20" : "border-gray-200 bg-white hover:border-brand-500"
+                  }`}
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-ink text-sm font-semibold text-white">{i + 1}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-slate-900">{x.note || `Geparkt um ${time(x.created_at)}`}</span>
+                    <span className="block text-xs text-gray-500">
+                      {x.items} Artikel · {x.cashier}
+                    </span>
+                  </span>
+                  <span className="text-sm font-semibold text-slate-900 tabular-nums">{fmtCents(x.total)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {p && (
+            <div className="flex min-h-0 flex-col rounded-xl border border-gray-200">
+              <div className="flex items-end justify-between border-b border-gray-200 px-4 py-3">
+                <div>
+                  <div className="text-xs font-semibold tracking-wide text-gray-500 uppercase">Betrag</div>
+                  <div className="text-4xl font-bold text-slate-900 tabular-nums">{fmtCents(p.total)}</div>
                 </div>
-                <div className="text-xs text-gray-500">
-                  {fmtDateTimeDe(p.created_at)} · {p.cashier}
+                <div className="text-right text-xs text-gray-500">
+                  {fmtDateTimeDe(p.created_at)}
+                  <br />
+                  {p.cashier}
                 </div>
               </div>
-              <div className="text-right font-semibold tabular-nums">{fmtCents(p.total)}</div>
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => onResume(p)}>
-                <PlayCircle size={14} /> Fortsetzen
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm text-red-600"
-                onClick={() => {
-                  if (confirm("Geparkten Bon verwerfen?")) {
+              <ul className="max-h-72 min-h-0 flex-1 divide-y divide-gray-100 overflow-y-auto" aria-label="Artikel im geparkten Bon">
+                {lines.map((l, i) => (
+                  <li key={i} className="flex items-start gap-2 px-4 py-2 text-sm">
+                    <span className="w-9 shrink-0 font-semibold text-slate-900 tabular-nums">{l.quantity}×</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-slate-900">{l.name}</span>
+                      {!!l.discount && <span className="block text-xs text-red-600">Rabatt −{fmtCents(l.discount)}</span>}
+                    </span>
+                    <span className="font-semibold text-slate-900 tabular-nums">{fmtCents(lineTotal(l))}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="grid grid-cols-3 gap-2 border-t border-gray-200 p-3">
+                <button type="button" className="btn btn-success py-3" onClick={() => onResume(p, true)}>
+                  <Banknote size={18} /> Abkassieren
+                </button>
+                <button type="button" className="btn btn-primary py-3" onClick={() => onResume(p, false)}>
+                  <ScanLine size={18} /> Bearbeiten
+                </button>
+                <button
+                  type="button"
+                  className="btn py-3 text-red-600"
+                  onClick={() => {
+                    if (!confirm("Geparkten Bon löschen?")) return;
                     onDelete(p);
-                    setList((l) => l?.filter((x) => x.id !== p.id) ?? null);
-                  }
-                }}
-                aria-label="Geparkten Bon verwerfen"
-              >
-                <Trash2 size={14} />
-              </button>
-            </li>
-          ))}
-        </ul>
+                    const rest = list.filter((x) => x.id !== p.id);
+                    setList(rest);
+                    setSel(rest[0]?.id ?? null);
+                  }}
+                >
+                  <Trash2 size={18} /> Löschen
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       )}
     </Modal>
   );

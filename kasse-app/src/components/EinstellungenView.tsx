@@ -696,6 +696,7 @@ function TastenSection() {
     ["F7", "Leergut"],
     ["F8", "Rabatt auf Position"],
     ["F9", "Rabatt auf den ganzen Bon"],
+    ["F11", "Vollbild ein/aus"],
     ["F12", "Kasse sperren"],
   ];
   return (

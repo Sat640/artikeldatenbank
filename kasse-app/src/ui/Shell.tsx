@@ -5,6 +5,8 @@ import {
   FileChartColumn,
   House,
   Lock,
+  Maximize,
+  Power,
   Moon,
   Package,
   ReceiptText,
@@ -17,12 +19,12 @@ import {
 } from "lucide-react";
 import { useApp, type Page } from "../lib/app";
 import { ROLE_LABEL } from "../lib/users";
+import { quitApp, toggleFullscreen } from "../lib/window";
 
 type NavItem = { page: Page; label: string; icon: LucideIcon; show?: (a: ReturnType<typeof useApp>) => boolean };
 
 export const NAV: NavItem[] = [
   { page: "start", label: "Start", icon: House },
-  { page: "kasse", label: "Kasse", icon: ShoppingCart },
   { page: "bons", label: "Bons", icon: ReceiptText },
   { page: "berichte", label: "Berichte", icon: FileChartColumn },
   { page: "kassenbuch", label: "Kassenbuch", icon: BookOpenText },
@@ -56,9 +58,11 @@ export default function Shell({ page, children, dark, onToggleDark }: { page: Pa
   const app = useApp();
   const items = NAV.filter((i) => !i.show || i.show(app));
   const s = app.syncStatus;
+  // Im Verkaufsbildschirm keine Seitenleiste – zurück geht es über „Home“ (mit PIN)
+  const showNav = page !== "kasse";
   return (
     <div className="flex h-full">
-      <aside className="flex w-[88px] shrink-0 flex-col items-center gap-1 bg-ink py-3 text-ink-muted" aria-label="Hauptnavigation">
+      {showNav && <aside className="flex w-[88px] shrink-0 flex-col items-center gap-1 bg-ink py-3 text-ink-muted" aria-label="Hauptnavigation">
         <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-brand-600 text-white shadow-lg shadow-brand-600/30">
           <ShoppingCart size={22} />
         </div>
@@ -88,6 +92,19 @@ export default function Shell({ page, children, dark, onToggleDark }: { page: Pa
             {dark ? <Sun size={18} /> : <Moon size={18} />}
             {dark ? "Hell" : "Dunkel"}
           </button>
+          <button type="button" onClick={() => toggleFullscreen()} className="flex w-full flex-col items-center gap-1 rounded-xl py-2 text-[11px] hover:bg-ink-soft/60 hover:text-white" title="Vollbild ein/aus (F11)">
+            <Maximize size={18} />
+            Vollbild
+          </button>
+          <button
+            type="button"
+            onClick={() => confirm("Kassenprogramm beenden?") && quitApp()}
+            className="flex w-full flex-col items-center gap-1 rounded-xl py-2 text-[11px] hover:bg-ink-soft/60 hover:text-white"
+            title="Programm beenden"
+          >
+            <Power size={18} />
+            Beenden
+          </button>
           <button type="button" onClick={app.lock} className="flex w-full flex-col items-center gap-1 rounded-xl py-2 text-[11px] hover:bg-ink-soft/60 hover:text-white" title="Kasse sperren (F12)">
             <Lock size={18} />
             Sperren
@@ -97,7 +114,7 @@ export default function Shell({ page, children, dark, onToggleDark }: { page: Pa
             <span className="max-w-[80px] truncate text-[10px]">{app.user.name}</span>
           </div>
         </div>
-      </aside>
+      </aside>}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center gap-3 border-b-2 border-red-600 bg-white px-5">
