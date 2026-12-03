@@ -44,7 +44,10 @@ export function LabelPreview({ data, format, scale = 0.6 }: { data: LabelData; f
   useEffect(() => {
     const el = boxRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setFit(Math.min(scale, (el.clientWidth - 2) / W)));
+    const ro = new ResizeObserver(() => {
+      const next = Math.min(scale, (el.clientWidth - 2) / W);
+      setFit((prev) => (Math.abs(prev - next) / prev < 0.02 ? prev : next));
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, [scale, W]);
@@ -126,12 +129,15 @@ export default function LabelPrinter({
   formats,
   showPreview = true,
   markAsPrinted = true,
+  requirePrice = true,
   fixedFormatId,
 }: {
   items: LabelItem[];
   formats: LabelFormat[];
   showPreview?: boolean;
   markAsPrinted?: boolean;
+  /** false: auch Etiketten ohne Preis drucken (eigene Etiketten) */
+  requirePrice?: boolean;
   fixedFormatId?: string;
 }) {
   const [chosen, choose] = useFormatChoice(formats);
@@ -140,9 +146,9 @@ export default function LabelPrinter({
   const [, startTransition] = useTransition();
 
   const format = (fixedFormatId && formats.find((f) => f.id === fixedFormatId)) || chosen;
-  const printable = useMemo(() => items.filter((i) => i.data.price !== null && i.copies > 0), [items]);
+  const printable = useMemo(() => items.filter((i) => (!requirePrice || i.data.price !== null) && i.copies > 0), [items, requirePrice]);
   const total = printable.reduce((s, i) => s + i.copies, 0);
-  const missingPrice = items.length - items.filter((i) => i.data.price !== null).length;
+  const missingPrice = requirePrice ? items.length - items.filter((i) => i.data.price !== null).length : 0;
   const barcodeDropped = items.length === 1 && format.barcode && !!items[0].data.ean && layoutLabel(items[0].data, format).barcodeDropped;
 
   const zpl = () => printable.map((i) => buildZpl(i.data, format, i.copies)).join("\n");

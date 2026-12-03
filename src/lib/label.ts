@@ -238,6 +238,17 @@ function barcodeModules(spec: BarcodeSpec) {
   }
 }
 
+/**
+ * Barcode in eine Höchstbreite einpassen: Modulbreite (Strichbreite) bei Bedarf verkleinern.
+ * 2 Punkte = 0,25 mm (gut scanbar), 1 Punkt = 0,125 mm (nur für kurze Codes / gute Scanner).
+ */
+export function barcodeFit(spec: BarcodeSpec, preferredModule: number, maxWidth?: number) {
+  const { lead, bars } = barcodeModules(spec);
+  let mod = Math.max(1, Math.round(preferredModule));
+  while (mod > 1 && maxWidth !== undefined && (lead + bars) * mod > maxWidth) mod--;
+  return { module: mod, lead, bars, width: (lead + bars) * mod, narrowed: mod < preferredModule };
+}
+
 // ---------------------------------------------------------------- Layout
 
 export type TextEl = {
@@ -368,8 +379,8 @@ function customLayout(d: LabelData, f: LabelFormat, items: LayoutItem[]) {
     } else if (it.type === "barcode") {
       const spec = barcodeSpec(d.ean);
       if (!spec) continue;
-      const mod = it.module ?? 2;
-      const { lead, bars } = barcodeModules(spec);
+      // Feldbreite = Höchstbreite; zu lange Codes werden schmaler gedruckt
+      const { module: mod, lead, bars } = barcodeFit(spec, it.module ?? 2, w);
       const interp = 10 * mod + 4;
       const barHeight = clamp(it.h, 10, H - y - interp);
       els.push({

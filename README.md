@@ -44,7 +44,12 @@ Artikelverwaltung für den Laden mit **EAN-Scan**, **Preis- und Margenkalkulatio
   - Einzeln oder gesammelt drucken.
   - Die Liste „Etiketten offen“ zeigt automatisch alle Artikel, deren Preis oder Daten sich seit dem letzten Druck geändert haben.
 - Stammdaten für **Marken, Warengruppen, Lieferanten** (mit Kontakt, Kundennummer, Notizen).
-- **Testkasse** (siehe unten): Kasse im Browser und als Windows-Programm, nur für private Tests.
+- **Etiketten gestalten** (Menü „Etiketten gestalten“): eigene Etiketten ohne Artikel aus der Datenbank.
+  - Größe frei wählbar (gängige Größen oder Breite/Höhe in mm). Druckermodell, Etikettenart, Dunkelheit, Versatz und Drucker werden vom Regal- oder Klebeetikett übernommen.
+  - Inhalt eintippen: Bezeichnung, Zeile 2, Preis, Zusatzzeile, Barcode (EAN-8/13, UPC oder beliebiger Code als Code 128), Druckdatum. Leere Felder werden nicht gedruckt.
+  - Im Editor frei anordnen, vergrößern, eigene Texte, Linien und Rahmen ergänzen. Zu lange Codes werden schmaler gedruckt, damit sie ins Barcode-Feld passen.
+  - Drucken mit Anzahl. Designs lassen sich als **Vorlagen** speichern, laden und löschen.
+- **Windows-Kassenprogramm** (siehe unten, `kasse-app/`), nur für private Tests. Es holt die Artikel über eine geschützte Schnittstelle von der Website.
 
 ## Technik
 
@@ -61,7 +66,7 @@ Next.js 15 (React 19) · TypeScript · Tailwind CSS · PostgreSQL (Drizzle ORM).
    - Dann mit dem Projekt verbinden und dabei **Production und Preview** anhaken. Vercel setzt `DATABASE_URL` automatisch.
 4. **Settings → Environment Variables** öffnen und hinzufügen:
    - `SETUP_SECRET` mit einem langen, zufälligen Code (z. B. aus einem Passwort-Generator). Den brauchst du gleich einmal.
-   - Für die Windows-Testkasse: `KASSE_API_KEY` mit mindestens 24 zufälligen Zeichen (siehe „Testkasse“).
+   - Für die Windows-Testkasse: `KASSE_API_KEY` mit mindestens 24 zufälligen Zeichen (siehe „Windows-Kassenprogramm“).
    - Empfohlen: `SERPER_API_KEY` für die **Google-Bildersuche** (Konto auf https://serper.dev, 2.500 Suchen gratis, keine Kreditkarte). Ohne diesen Schlüssel findet die Bildsuche nur Produkte aus den freien Produktdatenbanken.
      Alternativ geht auch `BRAVE_SEARCH_API_KEY` (Brave Search API).
 5. **Deployments → ⋯ → Redeploy** ausführen. Wichtig: Neue Umgebungsvariablen gelten erst nach einem neuen Deployment. Beim Build werden die Datenbanktabellen automatisch angelegt.
@@ -94,29 +99,16 @@ Das Etikett wird in **ZPL** erzeugt (203 dpi, 640 × 272 Punkte) und kann auch a
 
 ---
 
-## 🧾 Testkasse
+## 🧾 Windows-Kassenprogramm (Testkasse)
 
-> **TESTKASSE – kein gültiger Beleg.** Die Kasse ist nur für private Tests unter Freunden gedacht. Sie hat keine TSE, keine Finanzamt-Anbindung und darf nicht für echte Verkäufe genutzt werden. Der Hinweis steht auf dem Kassenbildschirm, auf jedem Bon und auf jedem Z-Bericht.
-> Lagerbestand und MHD-Chargen werden durch die Testkasse **nicht** verändert.
-
-### Kasse im Browser (Menü „Kasse“)
-
-- **Kasse** (`/kasse`, alle angemeldeten Benutzer):
-  - Artikel per EAN scannen (Handscanner mit Enter oder Handykamera) oder per Name suchen.
-  - Warenkorb mit Menge +/−, Position entfernen. Das Pfand wird je Stück automatisch dazugerechnet und mit dem MwSt-Satz des Artikels versteuert.
-  - Bezahlen **bar** (Eingabe „gegeben“, Schnellbuttons Passend/5/10/20/50 €, Rückgeld) oder **Karte** (nur als Zahlart, kein Terminal).
-  - Danach erscheint der Bon (80 mm) zum Drucken über den Browser. „Neuer Verkauf“ oder einfach weiterscannen. Das Scanfeld hat danach wieder den Fokus.
-  - Preise, Pfand und MwSt werden beim Abschluss auf dem Server aus der Datenbank gelesen, nicht vom Gerät übernommen.
-- **Verkäufe** (`/kasse/verkaeufe`): alle Bons mit Nr., Zeit, Kassierer, Summe, Zahlart und Z-Status. Bon ansehen/drucken, einzelnen Verkauf löschen. Administratoren können **alle Testverkäufe löschen** (optional mit allen Z-Berichten); Bon- und Z-Nummern beginnen danach wieder bei 1.
-- **Z-Bericht** (`/kasse/z-bericht`): X-Vorschau des offenen Zeitraums, dann „Z-Bericht erstellen“. Der Bericht schließt alle offenen Verkäufe ab und speichert eine Momentaufnahme: Zeitraum, Bon-Anzahl (erste/letzte Nr.), Artikelanzahl, Umsatz, je MwSt-Satz Netto/MwSt/Brutto, Pfand, Bar/Karte, Umsatz je Kassierer und Top-10-Artikel. Alte Z-Berichte lassen sich ansehen und drucken; löschen dürfen nur Administratoren (die Verkäufe werden dann wieder offen).
-
-**Bondrucker:** Im Druckdialog den 80-mm-Bondrucker wählen, Ränder „Keine“, Skalierung 100 %.
+> Nur für private Tests unter Freunden: keine TSE, keine Finanzamt-Anbindung, nicht für echte Verkäufe. Lagerbestand und MHD-Chargen der Website werden **nicht** verändert.
+> Die Kasse im Browser (Menü „Kasse“) wurde entfernt. Die Website stellt nur noch die Artikel-Schnittstelle `/api/kasse/sync` für das Windows-Programm bereit.
 
 ### Windows-Programm (`kasse-app/`)
 
-Die Kasse gibt es auch als eigenes Windows-Programm. Es arbeitet mit einer eigenen SQLite-Datenbank auf dem PC und läuft deshalb auch ohne Internet.
+Die Kasse ist ein eigenes Windows-Programm. Es arbeitet mit einer eigenen SQLite-Datenbank auf dem PC und läuft deshalb auch ohne Internet.
 
-> **Noch ohne TSE:** Ab Version 0.4 zeigt das Windows-Programm keinen Testkassen-Hinweis mehr auf Bon, Z-Bericht und Bildschirm. Eine TSE ist aber noch nicht angebunden. Bis dahin sind die Bons keine gültigen Kassenbelege und das Programm darf nicht für echte Verkäufe genutzt werden. Die Kasse auf der Website bleibt als Testkasse gekennzeichnet.
+> **Noch ohne TSE:** Ab Version 0.4 zeigt das Windows-Programm keinen Testkassen-Hinweis mehr auf Bon, Z-Bericht und Bildschirm. Eine TSE ist aber noch nicht angebunden. Bis dahin sind die Bons keine gültigen Kassenbelege und das Programm darf nicht für echte Verkäufe genutzt werden. 
 
 - **Anmeldung mit PIN:** Jeder Kassierer meldet sich mit Namen und PIN an. Rollen *Administrator* und *Kassierer*, Rechte für Kassierer einstellbar (Rabatte, Höchstrabatt, Preis ändern, Storno, Retoure, Kassenbuch, Z-Bericht, Statistik …). Sperren per Knopf oder F12, automatische Sperre nach einstellbarer Zeit. Beim ersten Start ist die PIN **0000** – bitte unter *Einstellungen → Mein Konto* ändern.
 - **Vollbild:** Das Programm startet im Vollbild. F11 schaltet um, „Beenden“ in der Seitenleiste schließt das Programm.

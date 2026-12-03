@@ -36,6 +36,20 @@
       "when": 1796223211070,
       "tag": "0004_testkasse",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796305486194,
+      "tag": "0005_kasse_von_website_entfernt",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796305606799,
+      "tag": "0006_etikett_vorlagen",
+      "breakpoints": true
     }
   ]
 }
