@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/setup"];
+// /api/kasse/sync prüft selbst einen geheimen Schlüssel (Bearer) statt des Login-Cookies
+const PUBLIC_PATHS = ["/login", "/setup", "/api/kasse/sync"];
 
 /**
  * Erste Schutzschicht: Ohne Session-Cookie kommt man nur auf Login/Setup.

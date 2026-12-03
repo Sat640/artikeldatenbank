@@ -149,6 +149,51 @@ export const settings = pgTable("settings", {
   value: text("value").notNull(),
 });
 
+// ---- Testkasse (nur für private Tests, keine echten Verkäufe, kein Einfluss auf Bestand/Chargen) ----
+
+export const zReports = pgTable("z_reports", {
+  id: serial("id").primaryKey(), // Z-Nr.
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+  periodFrom: timestamp("period_from", { withTimezone: true }),
+  periodTo: timestamp("period_to", { withTimezone: true }).notNull(),
+  summary: text("summary").notNull(), // Momentaufnahme als JSON (ZSummary aus src/lib/kasse.ts)
+});
+
+export const sales = pgTable(
+  "sales",
+  {
+    id: serial("id").primaryKey(), // Bon-Nr.
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+    cashierName: text("cashier_name").notNull(),
+    payment: text("payment", { enum: ["bar", "karte"] }).notNull(),
+    total: integer("total").notNull(), // Cent, brutto inkl. Pfand
+    given: integer("given"), // Cent, nur bei Bar
+    change: integer("change"), // Cent, nur bei Bar
+    zReportId: integer("z_report_id").references(() => zReports.id, { onDelete: "set null" }),
+  },
+  (t) => [index("sales_z_report_idx").on(t.zReportId), index("sales_created_idx").on(t.createdAt)],
+);
+
+export const saleItems = pgTable(
+  "sale_items",
+  {
+    id: serial("id").primaryKey(),
+    saleId: integer("sale_id")
+      .notNull()
+      .references(() => sales.id, { onDelete: "cascade" }),
+    articleId: integer("article_id").references(() => articles.id, { onDelete: "set null" }),
+    ean: text("ean"),
+    name: text("name").notNull(),
+    quantity: integer("quantity").notNull(),
+    unitPrice: integer("unit_price").notNull(), // Cent, VK brutto je Stück
+    deposit: integer("deposit").notNull().default(0), // Cent, Pfand je Stück
+    vatRate: integer("vat_rate").notNull(),
+  },
+  (t) => [index("sale_items_sale_idx").on(t.saleId)],
+);
+
 export type User = typeof users.$inferSelect;
 export type Article = typeof articles.$inferSelect;
 export type Batch = typeof batches.$inferSelect;

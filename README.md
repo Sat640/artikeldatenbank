@@ -44,6 +44,7 @@ Artikelverwaltung für den Laden mit **EAN-Scan**, **Preis- und Margenkalkulatio
   - Einzeln oder gesammelt drucken.
   - Die Liste „Etiketten offen“ zeigt automatisch alle Artikel, deren Preis oder Daten sich seit dem letzten Druck geändert haben.
 - Stammdaten für **Marken, Warengruppen, Lieferanten** (mit Kontakt, Kundennummer, Notizen).
+- **Testkasse** (siehe unten): Kasse im Browser und als Windows-Programm, nur für private Tests.
 
 ## Technik
 
@@ -60,6 +61,7 @@ Next.js 15 (React 19) · TypeScript · Tailwind CSS · PostgreSQL (Drizzle ORM).
    - Dann mit dem Projekt verbinden und dabei **Production und Preview** anhaken. Vercel setzt `DATABASE_URL` automatisch.
 4. **Settings → Environment Variables** öffnen und hinzufügen:
    - `SETUP_SECRET` mit einem langen, zufälligen Code (z. B. aus einem Passwort-Generator). Den brauchst du gleich einmal.
+   - Für die Windows-Testkasse: `KASSE_API_KEY` mit mindestens 24 zufälligen Zeichen (siehe „Testkasse“).
    - Empfohlen: `SERPER_API_KEY` für die **Google-Bildersuche** (Konto auf https://serper.dev, 2.500 Suchen gratis, keine Kreditkarte). Ohne diesen Schlüssel findet die Bildsuche nur Produkte aus den freien Produktdatenbanken.
      Alternativ geht auch `BRAVE_SEARCH_API_KEY` (Brave Search API).
 5. **Deployments → ⋯ → Redeploy** ausführen. Wichtig: Neue Umgebungsvariablen gelten erst nach einem neuen Deployment. Beim Build werden die Datenbanktabellen automatisch angelegt.
@@ -92,6 +94,87 @@ Das Etikett wird in **ZPL** erzeugt (203 dpi, 640 × 272 Punkte) und kann auch a
 
 ---
 
+## 🧾 Testkasse
+
+> **TESTKASSE – kein gültiger Beleg.** Die Kasse ist nur für private Tests unter Freunden gedacht. Sie hat keine TSE, keine Finanzamt-Anbindung und darf nicht für echte Verkäufe genutzt werden. Der Hinweis steht auf dem Kassenbildschirm, auf jedem Bon und auf jedem Z-Bericht.
+> Lagerbestand und MHD-Chargen werden durch die Testkasse **nicht** verändert.
+
+### Kasse im Browser (Menü „Kasse“)
+
+- **Kasse** (`/kasse`, alle angemeldeten Benutzer):
+  - Artikel per EAN scannen (Handscanner mit Enter oder Handykamera) oder per Name suchen.
+  - Warenkorb mit Menge +/−, Position entfernen. Das Pfand wird je Stück automatisch dazugerechnet und mit dem MwSt-Satz des Artikels versteuert.
+  - Bezahlen **bar** (Eingabe „gegeben“, Schnellbuttons Passend/5/10/20/50 €, Rückgeld) oder **Karte** (nur als Zahlart, kein Terminal).
+  - Danach erscheint der Bon (80 mm) zum Drucken über den Browser. „Neuer Verkauf“ oder einfach weiterscannen. Das Scanfeld hat danach wieder den Fokus.
+  - Preise, Pfand und MwSt werden beim Abschluss auf dem Server aus der Datenbank gelesen, nicht vom Gerät übernommen.
+- **Verkäufe** (`/kasse/verkaeufe`): alle Bons mit Nr., Zeit, Kassierer, Summe, Zahlart und Z-Status. Bon ansehen/drucken, einzelnen Verkauf löschen. Administratoren können **alle Testverkäufe löschen** (optional mit allen Z-Berichten); Bon- und Z-Nummern beginnen danach wieder bei 1.
+- **Z-Bericht** (`/kasse/z-bericht`): X-Vorschau des offenen Zeitraums, dann „Z-Bericht erstellen“. Der Bericht schließt alle offenen Verkäufe ab und speichert eine Momentaufnahme: Zeitraum, Bon-Anzahl (erste/letzte Nr.), Artikelanzahl, Umsatz, je MwSt-Satz Netto/MwSt/Brutto, Pfand, Bar/Karte, Umsatz je Kassierer und Top-10-Artikel. Alte Z-Berichte lassen sich ansehen und drucken; löschen dürfen nur Administratoren (die Verkäufe werden dann wieder offen).
+
+**Bondrucker:** Im Druckdialog den 80-mm-Bondrucker wählen, Ränder „Keine“, Skalierung 100 %.
+
+### Windows-Programm (`kasse-app/`)
+
+Die Kasse gibt es auch als eigenes Windows-Programm. Es arbeitet mit einer eigenen SQLite-Datenbank auf dem PC und läuft deshalb auch ohne Internet.
+
+> **Noch ohne TSE:** Ab Version 0.4 zeigt das Windows-Programm keinen Testkassen-Hinweis mehr auf Bon, Z-Bericht und Bildschirm. Eine TSE ist aber noch nicht angebunden. Bis dahin sind die Bons keine gültigen Kassenbelege und das Programm darf nicht für echte Verkäufe genutzt werden. Die Kasse auf der Website bleibt als Testkasse gekennzeichnet.
+
+- **Anmeldung mit PIN:** Jeder Kassierer meldet sich mit Namen und PIN an. Rollen *Administrator* und *Kassierer*, Rechte für Kassierer einstellbar (Rabatte, Höchstrabatt, Preis ändern, Storno, Retoure, Kassenbuch, Z-Bericht, Statistik …). Sperren per Knopf oder F12, automatische Sperre nach einstellbarer Zeit. Beim ersten Start ist die PIN **0000** – bitte unter *Einstellungen → Mein Konto* ändern.
+- **Vollbild:** Das Programm startet im Vollbild. F11 schaltet um, „Beenden“ in der Seitenleiste schließt das Programm.
+- **Modernes Design** mit Seitenleiste (Start, Bons, Berichte, Kassenbuch, Statistik, Artikel, Server, Einstellungen), Hell- und Dunkelmodus und wählbarer Schriftgröße.
+- **Start:** Logo, Kacheln *Kasse*, *Server*, *Datenbank* und die Tageszahlen (Umsatz, Bons, Ø Bon, Kassenbestand). Die Kasse wird nur hier über die Kachel gestartet.
+- **Im Verkaufsbildschirm** gibt es keine Seitenleiste. Unten links führt **Home** zur Startseite – erst nach Eingabe der PIN („Zurück zur Kasse“ geht ohne PIN).
+- **Kasse:**
+  - Links Suche, Funktionstasten und Schnelltasten (frei einstellbar, mit Gruppen-Reitern, Farben und drei Größen).
+  - Rechts der Warenkorb, die Summe und der Nummernblock mit BAR und KARTE; unten eine Leiste mit Kassierer, Sync, Uhrzeit und Datum.
+  - Funktionen: Rabatt auf eine Position oder den ganzen Bon (Prozent oder Betrag), Preis ändern, freier Artikel mit MwSt-Wahl, Leergut-Rücknahme, Bon parken (ein Klick, ohne Notiz), letzten Bon nachdrucken.
+  - **Geparkte Bons:** Fenster mit allen geparkten Bons; ein Klick zeigt rechts Betrag und Artikel mit den Knöpfen *Abkassieren*, *Bearbeiten* (weiter scannen) und *Löschen*.
+  - Bezahlen bar (mit Schnellbeträgen und Rückgeld), mit Karte oder gemischt (Teil Karte, Rest bar). Negative Summen (z. B. Leergut) werden ausgezahlt.
+  - Tastenkürzel F2–F9 und F12 (Übersicht unter *Einstellungen → Tastenkürzel*).
+- **Bonhistorie:** Wird ein Bon gelöscht (nur Administrator, nur für Testdaten), rücken die folgenden Bons nach, damit die Nummern lückenlos bleiben. Filter nach Zeitraum, Kassierer, Zahlart, Art und Status, Suche nach Bon-Nr., EAN oder Artikel, Detailansicht mit Druck, **Storno** (ganzer Bon) und **Retoure** (einzelne Mengen), Export als CSV.
+- **Berichte:** X-Bericht, Kassensturz mit Zählprotokoll (Scheine und Münzen), Z-Bericht mit Kassenbestand (Soll, gezählt, Differenz), Stornos und Rabatten, Liste aller Z-Berichte, CSV-Export.
+- **Kassenbuch:** Anfangsbestand, Einlagen und Entnahmen mit Grund, Soll-Bestand und Zwischenzählung.
+- **Statistik:** Umsatz, Bons, Ø Bon, Artikel, Stornos; Umsatz je Stunde bzw. Tag als Diagramm oder Tabelle; Top-10-Artikel, Zahlarten, Kassierer, MwSt; Zeiträume von heute bis eigener Zeitraum.
+- **Artikel:** alle synchronisierten Artikel mit Suche, Filtern, Sortierung und Stern für Schnelltasten.
+- **Einstellungen:** Mein Konto, Darstellung, Tastenkürzel, Geschäft (Adresse, Telefon, Steuernummer, USt-IdNr. für den Bon), Kasse & Zahlung, Schnelltasten, Bon & Druck (immer/nachfragen/nie, Kopien), Bon-Layout, Z-Bericht-Layout, Benutzer & Rechte, Server, Daten & Sicherung (Datensicherung erstellen/einspielen, CSV-Export, Testdaten löschen), Über.
+- **Bon-Layout und Z-Bericht-Layout:** Bausteine von oben nach unten (z. B. Ladenname, Firmendaten, Freitext, Artikel, Summe, Zahlung, MwSt-Tabelle, Kassenbestand, Trennlinien) verschieben, bearbeiten, löschen und hinzufügen, mit Live-Vorschau.
+- Die Artikel (EAN, Name, Marke, VK brutto, MwSt, Pfand) werden von der Website geholt: beim Start, alle 5 Minuten und per „Jetzt synchronisieren“. Ohne Internet wird mit dem letzten Stand weitergearbeitet.
+- Verkäufe und Z-Berichte bleiben auf dem PC. Das Programm schreibt nichts in die Artikeldatenbank zurück.
+- Bons und Z-Berichte werden über den Windows-Druckdialog gedruckt (80 mm).
+
+**Installer herunterladen:**
+
+1. Auf GitHub im Repository oben auf **Actions** klicken.
+2. Links **„Testkasse Windows-Installer“** wählen und den obersten Lauf mit grünem Haken öffnen.
+3. Unten bei **Artifacts** auf **„Testkasse-Windows-Installer“** klicken. Das lädt eine ZIP-Datei herunter (Anmeldung bei GitHub nötig).
+4. Die ZIP-Datei entpacken und `Testkasse_…_x64-setup.exe` starten.
+
+Der Installer wird bei jeder Änderung an `kasse-app/` neu gebaut. Über **Actions → Testkasse Windows-Installer → Run workflow** lässt er sich auch von Hand bauen. Wird ein Tag `kasse-v…` (z. B. `kasse-v0.1.0`) gepusht, erscheint der Installer zusätzlich unter **Releases**.
+
+**Neue Version installieren (Update):** Das Programm aktualisiert sich nicht selbst.
+
+1. Wie oben den Installer aus dem **neuesten** Lauf herunterladen. Das ist der oberste Eintrag in der Liste; der Dateiname enthält die Versionsnummer, z. B. `Testkasse_0.6.0_x64-setup.exe`.
+2. Die Testkasse schließen und den neuen Installer starten. Er ersetzt die alte Version. Vorher deinstallieren ist nicht nötig.
+3. Verkäufe, Z-Berichte, Schnelltasten und Einstellungen bleiben erhalten, weil sie getrennt vom Programm gespeichert sind.
+4. Die installierte Version steht unten auf dem Startbildschirm („Testkasse Version …“).
+
+**Windows-Warnung beim ersten Start:** Das Programm ist nicht signiert, deshalb zeigt Windows „Der Computer wurde durch Windows geschützt“ (SmartScreen).
+
+1. Auf **„Weitere Informationen“** klicken.
+2. Dann auf **„Trotzdem ausführen“** klicken.
+
+Erscheint beim Download im Browser eine Warnung, dort „Beibehalten“ wählen. Die Warnung kommt nur beim ersten Start.
+
+**Einrichten:**
+
+1. Bei Vercel die Umgebungsvariable `KASSE_API_KEY` setzen (mind. 24 zufällige Zeichen) und neu deployen.
+2. In der Testkasse auf **Server** klicken und die Website-Adresse (z. B. `https://dein-projekt.vercel.app`) sowie denselben Schlüssel eintragen. Dann **„Speichern und synchronisieren“** klicken.
+3. Mit PIN **0000** anmelden, unter **Einstellungen → Mein Konto** die PIN ändern und unter **Einstellungen → Benutzer & Rechte** die Kassierer mit eigener PIN anlegen.
+4. Unter **Einstellungen → Schnelltasten** (oder in der **Datenbank** mit dem Stern) die Artikel-Buttons für die Kasse festlegen.
+
+Die Schnittstelle `GET /api/kasse/sync` braucht den Header `Authorization: Bearer <KASSE_API_KEY>` und liefert nur aktive Artikel mit Preis.
+
+---
+
 ## Lokal entwickeln
 
 ```bash
@@ -104,7 +187,7 @@ npm run dev                  # http://localhost:3000
 Weitere Befehle:
 
 ```bash
-npm test             # Tests für Kalkulation, Grundpreis und ZPL
+npm test             # Tests für Kalkulation, Grundpreis, ZPL und Testkasse
 npm run typecheck
 npm run lint
 npm run db:generate  # nach Änderungen an src/db/schema.ts neue Migration erzeugen
@@ -124,3 +207,8 @@ npm run db:generate  # nach Änderungen an src/db/schema.ts neue Migration erzeu
 | `src/lib/zebra.ts` | Druck über Zebra Browser Print |
 | `src/app/(app)/` | Alle Seiten hinter dem Login |
 | `src/app/api/lookup` | EAN-Abfrage (eigene DB → Open Food Facts → Open Beauty Facts) |
+| `src/lib/kasse.ts` | Rechenlogik der Testkasse (Cent-Beträge, Pfand, MwSt, Rückgeld, Z-Bericht) – auch von `kasse-app/` genutzt |
+| `src/lib/kassedruck.ts` | Bon und Z-Bericht als 80-mm-HTML – auch von `kasse-app/` genutzt |
+| `src/app/(app)/kasse/` | Kasse, Verkäufe, Z-Bericht (Website) |
+| `src/app/api/kasse/sync` | Artikel für die Windows-Kasse (Bearer-Schlüssel) |
+| `kasse-app/` | Windows-Testkasse (Tauri, SQLite) |

@@ -1,7 +1,7 @@
 "use client";
 
 import { Camera } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type RefObject } from "react";
 import CameraScanner from "./CameraScanner";
 
 /**
@@ -14,16 +14,22 @@ export default function ScanInput({
   placeholder = "EAN scannen oder eintippen …",
   large = false,
   busy = false,
+  inputRef: externalRef,
+  buttonLabel = "Suchen",
 }: {
   onScan: (code: string) => void;
   autoFocus?: boolean;
   placeholder?: string;
   large?: boolean;
   busy?: boolean;
+  /** optional: Zugriff auf das Eingabefeld, z. B. um den Fokus zurückzusetzen */
+  inputRef?: RefObject<HTMLInputElement | null>;
+  buttonLabel?: string;
 }) {
   const [value, setValue] = useState("");
   const [camera, setCamera] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const ownRef = useRef<HTMLInputElement>(null);
+  const inputRef = externalRef ?? ownRef;
 
   const submit = (code: string) => {
     const c = code.replace(/\s+/g, "").trim();
@@ -67,7 +73,7 @@ export default function ScanInput({
           <Camera size={16} /><span className="hidden sm:inline">Kamera</span>
         </button>
         <button type="button" className={`btn btn-primary ${large ? "px-5" : ""}`} disabled={busy} onClick={() => submit(value)}>
-          {busy ? "…" : "Suchen"}
+          {busy ? "…" : buttonLabel}
         </button>
       </div>
       {camera && <CameraScanner onDetected={onDetected} onClose={() => setCamera(false)} />}
