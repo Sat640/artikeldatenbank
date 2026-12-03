@@ -141,18 +141,20 @@ Die Kasse gibt es auch als eigenes Windows-Programm. Es arbeitet mit einer eigen
 - Verkäufe und Z-Berichte bleiben auf dem PC. Das Programm schreibt nichts in die Artikeldatenbank zurück.
 - Bons und Z-Berichte werden über den Windows-Druckdialog gedruckt (80 mm).
 
-**Installer herunterladen:**
+**Installer herunterladen (ohne GitHub-Anmeldung):**
 
-1. Auf GitHub im Repository oben auf **Actions** klicken.
-2. Links **„Testkasse Windows-Installer“** wählen und den obersten Lauf mit grünem Haken öffnen.
-3. Unten bei **Artifacts** auf **„Testkasse-Windows-Installer“** klicken. Das lädt eine ZIP-Datei herunter (Anmeldung bei GitHub nötig).
-4. Die ZIP-Datei entpacken und `Testkasse_…_x64-setup.exe` starten.
+- Neueste Version, der Link bleibt immer gleich: **https://github.com/Sat640/artikeldatenbank/releases/latest/download/Testkasse-Setup.exe**
+- Alle Versionen: **https://github.com/Sat640/artikeldatenbank/releases**
+
+Die Datei herunterladen und starten. Erscheint im Browser eine Warnung zum Download, „Beibehalten“ wählen.
+
+Neue Versionen werden über ein Tag `kasse-v…` (z. B. `kasse-v0.7.0`) als Release veröffentlicht. Zwischenstände ohne Release gibt es nur bei angemeldeten Nutzern unter **Actions → „Testkasse Windows-Installer“ → Lauf öffnen → Artifacts**.
 
 Der Installer wird bei jeder Änderung an `kasse-app/` neu gebaut. Über **Actions → Testkasse Windows-Installer → Run workflow** lässt er sich auch von Hand bauen. Wird ein Tag `kasse-v…` (z. B. `kasse-v0.1.0`) gepusht, erscheint der Installer zusätzlich unter **Releases**.
 
 **Neue Version installieren (Update):** Das Programm aktualisiert sich nicht selbst.
 
-1. Wie oben den Installer aus dem **neuesten** Lauf herunterladen. Das ist der oberste Eintrag in der Liste; der Dateiname enthält die Versionsnummer, z. B. `Testkasse_0.7.0_x64-setup.exe`.
+1. Die neueste Version über den Link oben herunterladen (**Testkasse-Setup.exe**).
 2. Die Testkasse schließen und den neuen Installer starten. Er ersetzt die alte Version. Vorher deinstallieren ist nicht nötig.
 3. Alle Daten bleiben erhalten, weil sie getrennt vom Programm gespeichert sind: Verkäufe, Z-Berichte, Kassenbuch, Benutzer und PINs, Schnelltasten, Bon-Layout und alle Einstellungen, auch Server-Adresse und Schlüssel. Zur Sicherheit vorher unter *Einstellungen → Daten & Sicherung* eine Sicherung erstellen.
    Nur beim **Deinstallieren** fragt Windows, ob auch die App-Daten gelöscht werden sollen – dort den Haken **nicht** setzen.
