@@ -15,6 +15,7 @@ on:
       - "kasse-app/**"
       - "src/lib/kasse.ts"
       - "src/lib/kassedruck.ts"
+      - "src/lib/escpos.ts"
       - ".github/workflows/testkasse-windows.yml"
   workflow_dispatch:
 
