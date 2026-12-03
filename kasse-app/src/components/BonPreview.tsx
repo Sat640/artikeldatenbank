@@ -7,11 +7,13 @@ export default function BonPreview({
   doc,
   title,
   printLabel = "Drucken",
+  onPrint,
   children,
 }: {
   doc: string;
   title: string;
   printLabel?: string;
+  onPrint?: () => void;
   children?: React.ReactNode;
 }) {
   const ref = useRef<HTMLIFrameElement>(null);
@@ -26,11 +28,11 @@ export default function BonPreview({
 
   return (
     <div className="space-y-3">
-      <div className="mx-auto w-fit rounded-md border border-gray-200 bg-white p-2 shadow-sm">
+      <div className="mx-auto w-fit rounded-lg border border-gray-200 bg-[#fff] p-2 shadow-md">
         <iframe ref={ref} title={title} srcDoc={doc} onLoad={fit} sandbox="allow-same-origin" style={{ width: "80mm", height }} className="block border-0" />
       </div>
       <div className="flex flex-wrap justify-center gap-2">
-        <button type="button" className="btn" onClick={() => printHtml(doc)}>
+        <button type="button" className="btn" onClick={() => (onPrint ? onPrint() : printHtml(doc))}>
           <Printer size={16} /> {printLabel}
         </button>
         {children}

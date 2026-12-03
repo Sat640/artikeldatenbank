@@ -1,6 +1,6 @@
-# Testkasse (Windows-Programm)
+# Kasse (Windows-Programm)
 
-> **TESTKASSE – kein gültiger Beleg.** Nur für private Tests. Keine TSE, keine echten Verkäufe.
+> **Noch ohne TSE:** Bis zur Anbindung einer TSE sind die Bons keine gültigen Kassenbelege; nicht für echte Verkäufe nutzen.
 
 Eigenständiges Kassenprogramm auf Basis von [Tauri 2](https://tauri.app). Die Oberfläche ist React + Tailwind, die Daten liegen in einer lokalen SQLite-Datei (`%APPDATA%\de.singhsmart.testkasse\testkasse.sqlite`).
 
@@ -10,15 +10,21 @@ Download des fertigen Installers und Einrichtung: siehe Abschnitt „Testkasse�
 
 | Pfad | Inhalt |
 |---|---|
-| `src/App.tsx` | Bildschirme (Start, Kasse, Server, Datenbank, Einstellungen), Synchronisierung (Start, alle 5 Minuten, Button) |
-| `src/components/StartView.tsx` | Startbildschirm mit Logo und Kacheln |
-| `src/components/KasseView.tsx`, `Numpad.tsx` | Kassenbildschirm: Schnelltasten, Warenkorb, Nummernblock, Fußleiste |
-| `src/components/EinstellungenView.tsx` | Einstellungen: Z-Bericht, Bonhistorie, Schnelltasten, Kassierer & Bon, Server, Datenbank |
-| `src/lib/store.ts` | Verkäufe, Z-Berichte, Artikel in SQLite |
-| `src/lib/sync.ts` | Abruf von `/api/kasse/sync` der Artikeldatenbank |
-| `src/lib/db.ts` | SQLite über Tauri (Rust) bzw. sql.js in der Browser-Vorschau |
-| `src-tauri/schema.sql` | Tabellen der lokalen Datenbank |
-| `src-tauri/src/lib.rs` | Rust: SQLite-Zugriff mit Transaktionen |
+| `src/App.tsx` | Anmeldung, Seiten, Sperren, Hell/Dunkel, Synchronisierung (Start, alle 5 Minuten, Button) |
+| `src/ui/` | Seitenleiste (`Shell`), Anmeldung mit PIN (`LoginView`), Bausteine wie Dialog, Meldungen, Umschalter (`ui.tsx`) |
+| `src/components/HomeView.tsx` | Start mit Logo, Kacheln und Tageszahlen |
+| `src/components/KasseView.tsx`, `KasseDialogs.tsx`, `Numpad.tsx` | Kasse: Schnelltasten, Warenkorb, Rabatte, freier Artikel, Leergut, Parken, Bezahlen |
+| `src/components/BonsView.tsx` | Bonhistorie mit Filtern, Storno und Retoure |
+| `src/components/BerichteView.tsx` | X-/Z-Bericht, Kassensturz |
+| `src/components/KassenbuchView.tsx` | Anfangsbestand, Einlagen, Entnahmen |
+| `src/components/StatistikView.tsx` | Kennzahlen und Diagramm |
+| `src/components/ArtikelView.tsx` | Artikel aus der Artikeldatenbank |
+| `src/components/EinstellungenView.tsx` | alle Einstellungen |
+| `src/lib/store.ts` | Verkäufe, Storno/Retoure, Kassenbuch, Z-Berichte, Export, Datensicherung |
+| `src/lib/settings.ts`, `src/lib/users.ts` | Einstellungen, Rechte, Benutzer mit PIN |
+| `src/lib/db.ts` | SQLite über Tauri (Rust) bzw. sql.js in der Browser-Vorschau, inkl. Migrationen |
+| `src-tauri/schema.sql`, `src-tauri/migrations/` | Tabellen der lokalen Datenbank und Änderungen je Version |
+| `src-tauri/src/lib.rs` | Rust: SQLite-Zugriff mit Transaktionen, Migrationen, Dateien speichern/öffnen |
 | `../src/lib/kasse.ts`, `../src/lib/kassedruck.ts` | Rechenlogik und Bon-Layout, gemeinsam mit der Website |
 
 ## Entwickeln

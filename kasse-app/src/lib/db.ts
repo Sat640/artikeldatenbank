@@ -5,6 +5,11 @@
  */
 import schemaSql from "../../src-tauri/schema.sql?raw";
 
+// Migrationen (gleiche Dateien wie im Rust-Teil), sortiert nach Dateiname
+const MIGRATIONS = Object.entries(import.meta.glob("../../src-tauri/migrations/*.sql", { query: "?raw", import: "default", eager: true }) as Record<string, string>)
+  .sort(([a], [b]) => a.localeCompare(b))
+  .map(([, sql]) => sql);
+
 export type Row = Record<string, unknown>;
 export type Param = string | number | boolean | null | { $ref: number };
 export type Stmt = { sql: string; params?: Param[] };
@@ -41,8 +46,13 @@ async function browserBackend(): Promise<Backend> {
   const SQL = await initSqlJs({ locateFile: () => wasmUrl });
   const saved = localStorage.getItem(STORAGE_KEY);
   const db = saved ? new SQL.Database(Uint8Array.from(atob(saved), (c) => c.charCodeAt(0))) : new SQL.Database();
-  db.exec("PRAGMA foreign_keys = ON;");
   db.exec(schemaSql);
+  const version = Number(db.exec("PRAGMA user_version")[0]?.values[0][0] ?? 0);
+  db.exec("PRAGMA foreign_keys = OFF;");
+  MIGRATIONS.forEach((sql, i) => {
+    if (version < i + 1) db.exec(`BEGIN; ${sql}\nPRAGMA user_version = ${i + 1}; COMMIT;`);
+  });
+  db.exec("PRAGMA foreign_keys = ON;");
 
   const persist = () => {
     const bytes = db.export();

@@ -14,6 +14,10 @@ use tauri::Manager;
 /// Datenbankschema; dieselbe Datei nutzt auch die Browser-Vorschau (sql.js).
 const SCHEMA: &str = include_str!("../schema.sql");
 
+/// Migrationen in fester Reihenfolge; Nr. i läuft, wenn PRAGMA user_version < i + 1.
+/// Dieselben Dateien nutzt die Browser-Vorschau (src/lib/db.ts).
+const MIGRATIONS: &[&str] = &[include_str!("../migrations/0001_kassensystem.sql")];
+
 struct Db(Mutex<Connection>);
 
 #[derive(Deserialize)]
@@ -105,9 +109,34 @@ fn db_batch(state: tauri::State<Db>, statements: Vec<Statement>) -> Result<Vec<i
     run_batch(&mut conn, &statements)
 }
 
+/// Textdatei schreiben (Export, Datensicherung); der Pfad kommt aus dem Speichern-Dialog
+#[tauri::command]
+fn write_text_file(path: String, contents: String) -> Result<(), String> {
+    std::fs::write(&path, contents).map_err(|e| format!("Datei konnte nicht gespeichert werden: {e}"))
+}
+
+/// Textdatei lesen (Datensicherung einspielen); der Pfad kommt aus dem Öffnen-Dialog
+#[tauri::command]
+fn read_text_file(path: String) -> Result<String, String> {
+    let meta = std::fs::metadata(&path).map_err(|e| e.to_string())?;
+    if meta.len() > 200 * 1024 * 1024 {
+        return Err("Die Datei ist zu groß.".into());
+    }
+    std::fs::read_to_string(&path).map_err(|e| format!("Datei konnte nicht gelesen werden: {e}"))
+}
+
 fn init_db(conn: &Connection) -> rusqlite::Result<()> {
-    conn.execute_batch("PRAGMA foreign_keys = ON;")?;
-    conn.execute_batch(SCHEMA)
+    conn.execute_batch(SCHEMA)?;
+    let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    // Fremdschlüssel aus, damit beim Neuaufbau von Tabellen nichts mitgelöscht wird
+    conn.execute_batch("PRAGMA foreign_keys = OFF;")?;
+    for (i, sql) in MIGRATIONS.iter().enumerate() {
+        let n = i as i64 + 1;
+        if version < n {
+            conn.execute_batch(&format!("BEGIN; {sql}\nPRAGMA user_version = {n}; COMMIT;"))?;
+        }
+    }
+    conn.execute_batch("PRAGMA foreign_keys = ON;")
 }
 
 fn open_db(app: &tauri::AppHandle) -> Result<Connection, Box<dyn std::error::Error>> {
@@ -122,12 +151,13 @@ fn open_db(app: &tauri::AppHandle) -> Result<Connection, Box<dyn std::error::Err
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let conn = open_db(app.handle())?;
             app.manage(Db(Mutex::new(conn)));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![db_select, db_batch])
+        .invoke_handler(tauri::generate_handler![db_select, db_batch, write_text_file, read_text_file])
         .run(tauri::generate_context!())
         .expect("Testkasse konnte nicht gestartet werden");
 }
@@ -204,6 +234,29 @@ mod tests {
         )
         .unwrap();
         assert_eq!(sale(&mut conn), 1);
+    }
+
+    #[test]
+    fn migration_behaelt_alte_verkaeufe() {
+        // Datenbank im Stand vor der Migration (nur schema.sql), mit einem Verkauf
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(SCHEMA).unwrap();
+        conn.execute_batch(
+            "INSERT INTO sales (created_at, cashier, payment, total) VALUES ('x', 'A', 'karte', 500);
+             INSERT INTO sale_items (sale_id, name, quantity, unit_price, deposit, vat_rate) VALUES (1, 'Cola', 1, 500, 0, 19);",
+        )
+        .unwrap();
+        init_db(&conn).unwrap();
+        init_db(&conn).unwrap(); // zweiter Start: nichts passiert
+        let rows = select_rows(&conn, "SELECT payment, card_amount, kind FROM sales", &[]).unwrap();
+        assert_eq!(rows[0]["card_amount"], json!(500));
+        assert_eq!(rows[0]["kind"], json!("verkauf"));
+        let n = select_rows(&conn, "SELECT count(*) AS n FROM sale_items", &[]).unwrap();
+        assert_eq!(n[0]["n"], json!(1));
+        let v: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(v, 1);
+        // gemischte Zahlung ist jetzt erlaubt
+        conn.execute_batch("INSERT INTO sales (created_at, cashier, payment, total, card_amount) VALUES ('y', 'A', 'gemischt', 900, 400)").unwrap();
     }
 
     #[test]

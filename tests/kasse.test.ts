@@ -304,3 +304,144 @@ test("Z-Bericht-Layout: eigene Überschriften und Reihenfolge", () => {
   assert.ok(html.indexOf("Renner") < html.indexOf("UMSATZ BRUTTO"));
   assert.doesNotMatch(html, /Zahlarten/);
 });
+
+// ---------------------------------------------------------------- Kassensystem 0.5
+
+import {
+  berlinDayStartUtc as dayStart,
+  berlinParts as parts,
+  buildStats,
+  dayRange,
+  discountAmount,
+  distribute,
+  finalizeLines,
+  settle,
+  toCsv,
+} from "../src/lib/kasse";
+
+test("Rabatt: Prozent und Betrag, nie über den Grundbetrag", () => {
+  assert.equal(discountAmount(1000, { kind: "prozent", value: 10 }), 100);
+  assert.equal(discountAmount(999, { kind: "prozent", value: 15 }), 150);
+  assert.equal(discountAmount(500, { kind: "betrag", value: 700 }), 500);
+  assert.equal(discountAmount(500, { kind: "prozent", value: 0 }), 0);
+  assert.equal(discountAmount(500, null), 0);
+  assert.equal(discountAmount(-100, { kind: "betrag", value: 50 }), 0);
+});
+
+test("Betrag verteilen: Summe bleibt exakt", () => {
+  assert.deepEqual(distribute(100, [129, 718, 250]), [12, 65, 23]);
+  assert.deepEqual(distribute(1, [1, 1, 1]), [1, 0, 0]);
+  assert.deepEqual(distribute(0, [5, 5]), [0, 0]);
+  const d = distribute(997, [3, 7, 11, 13]);
+  assert.equal(d.reduce((a, b) => a + b, 0), 997);
+});
+
+test("Positions- und Bon-Rabatt: Pfand bleibt unrabattiert, MwSt je Satz stimmt", () => {
+  const lines = finalizeLines(
+    [
+      { ...line(cola, 1), discountRule: null },
+      { ...line(reis, 2), discountRule: { kind: "prozent", value: 10 } },
+      { articleId: null, ean: null, name: "Backwaren", quantity: 1, unitPrice: 250, deposit: 0, vatRate: 7, discountRule: null },
+      { articleId: null, ean: null, name: "Leergut", quantity: 2, unitPrice: 0, deposit: -25, vatRate: 19, discountRule: null },
+    ],
+    { kind: "betrag", value: 100 },
+  );
+  assert.deepEqual(
+    lines.map((l) => l.discount),
+    [12, 80 + 65, 23, 0],
+  );
+  const t = saleTotals(lines);
+  assert.equal(t.total, 972);
+  assert.equal(t.discount, 180);
+  assert.equal(t.deposit, 25 - 50);
+  assert.equal(t.itemCount, 4); // Leergut zählt nicht als Artikel
+  assert.equal(t.vat.reduce((a, v) => a + v.gross, 0), t.total);
+});
+
+test("Abrechnen: bar, Karte, gemischt und Auszahlung", () => {
+  assert.deepEqual(settle(972, "bar", { given: 1000 }), { ok: true, cash: 972, card: 0, given: 1000, change: 28 });
+  assert.deepEqual(settle(972, "karte"), { ok: true, cash: 0, card: 972, given: null, change: null });
+  assert.deepEqual(settle(972, "gemischt", { cardAmount: 500, given: 1000 }), { ok: true, cash: 472, card: 500, given: 1000, change: 528 });
+  assert.equal(settle(972, "gemischt", { cardAmount: 972, given: 0 }).ok, false);
+  assert.equal(settle(972, "gemischt", { cardAmount: null, given: 1000 }).ok, false);
+  assert.equal(settle(972, "bar", { given: 900 }).ok, false);
+  assert.deepEqual(settle(-50, "bar"), { ok: true, cash: -50, card: 0, given: 0, change: 50 });
+  assert.deepEqual(settle(-264, "karte"), { ok: true, cash: 0, card: -264, given: null, change: null });
+  assert.equal(settle(-50, "gemischt").ok, false);
+});
+
+test("Z-Bericht: gemischte Zahlung, Stornos, Rabatte, Kassenbestand", () => {
+  const sale1: ZSale = { id: 1, createdAt: "2026-12-03T09:00:00Z", cashier: "A", payment: "gemischt", cardAmount: 500, kind: "verkauf", lines: [{ ...line(reis, 2), discount: 145 }] };
+  const sale2: ZSale = { id: 2, createdAt: "2026-12-03T09:10:00Z", cashier: "A", payment: "karte", kind: "verkauf", lines: [line(cola, 1)] };
+  const storno: ZSale = { id: 3, createdAt: "2026-12-03T09:20:00Z", cashier: "A", payment: "karte", kind: "storno", lines: [{ ...line(cola, 1), quantity: -1 }] };
+  const z = buildZSummary([sale1, sale2, storno], {
+    zNo: 1,
+    createdAt: "x",
+    createdBy: "A",
+    periodFrom: null,
+    periodTo: "y",
+    cash: { opening: 10000, deposits: 500, withdrawals: 2000, counted: 8800 },
+  });
+  const t1 = 798 - 145;
+  assert.equal(z.totalGross, t1 + 154 - 154);
+  assert.deepEqual(z.payments, { bar: { amount: t1 - 500, count: 1 }, karte: { amount: 500, count: 3 } });
+  assert.deepEqual(z.refunds, { count: 1, amount: -154 });
+  assert.equal(z.discountTotal, 145);
+  assert.equal(z.cash?.expected, 10000 + (t1 - 500) + 500 - 2000);
+  assert.equal(z.cash?.difference, 8800 - z.cash!.expected);
+  assert.deepEqual(
+    z.topArticles.map((a) => [a.name, a.quantity]),
+    [["Basmati Reis 1 kg", 2]],
+  );
+});
+
+test("Statistik: Stunden und Tage in deutscher Zeit", () => {
+  assert.deepEqual(parts("2026-12-03T09:33:00Z"), { day: "2026-12-03", hour: 10 });
+  assert.deepEqual(parts("2026-07-01T22:30:00Z"), { day: "2026-07-02", hour: 0 });
+  assert.equal(dayStart("2026-12-03"), "2026-12-02T23:00:00.000Z");
+  assert.equal(dayStart("2026-07-01"), "2026-06-30T22:00:00.000Z");
+  assert.deepEqual(dayRange("2026-02-27", "2026-03-02"), ["2026-02-27", "2026-02-28", "2026-03-01", "2026-03-02"]);
+  const st = buildStats(
+    [
+      { id: 1, createdAt: "2026-12-03T09:10:00Z", cashier: "A", payment: "bar", lines: [line(cola, 2)] },
+      { id: 2, createdAt: "2026-12-03T09:50:00Z", cashier: "B", payment: "karte", lines: [line(reis, 1)] },
+      { id: 3, createdAt: "2026-12-03T15:00:00Z", cashier: "A", payment: "bar", kind: "retoure", lines: [{ ...line(cola, 1), quantity: -1 }] },
+    ],
+    ["2026-12-03"],
+  );
+  assert.equal(st.buckets.length, 24);
+  assert.equal(st.buckets[10].amount, 308 + 399);
+  assert.equal(st.buckets[10].count, 2);
+  assert.equal(st.buckets[16].amount, -154);
+  assert.equal(st.sales, 2);
+  assert.equal(st.average, Math.round((308 + 399) / 2));
+  assert.equal(st.revenue, 308 + 399 - 154);
+  assert.deepEqual(st.refunds, { count: 1, amount: -154 });
+});
+
+test("Bon: Storno, Rabatt, gemischte Zahlung, Firmendaten", () => {
+  const shop = { name: "Singh's Mart", street: "Hauptstr. 1", city: "12345 Stadt", phone: "0123", taxNo: "12/345/678", vatId: "DE123" };
+  const sale = receiptHtml(
+    { no: 9, createdAt: "2026-12-03T09:00:00Z", cashier: "A", payment: "gemischt", cardAmount: 500, given: 1000, change: 347, lines: [{ ...line(reis, 2), discount: 145, discountRule: { kind: "prozent", value: 10 } }] },
+    shop,
+  );
+  assert.match(sale, /Hauptstr\. 1\n12345 Stadt\nTel\. 0123/);
+  assert.match(sale, /St\.-Nr\. 12\/345\/678<br>USt-IdNr\. DE123/);
+  assert.match(sale, /Rabatt 10 %/);
+  assert.match(sale, /Ersparnis/);
+  assert.match(sale, /Bar \+ Karte/);
+  assert.match(sale, /Karte<\/span><span>5,00 €/);
+  const storno = receiptHtml({ no: 10, createdAt: "2026-12-03T09:00:00Z", cashier: "A", payment: "karte", given: null, change: null, kind: "storno", refNo: 9, lines: [{ ...line(cola, 1), quantity: -1 }] }, "Laden");
+  assert.match(storno, /STORNO zu Bon-Nr\. 9/);
+  assert.match(storno, /Erstattung auf Karte/);
+  const payout = receiptHtml({ no: 11, createdAt: "2026-12-03T09:00:00Z", cashier: "A", payment: "bar", given: 0, change: 50, lines: [{ articleId: null, ean: null, name: "Leergut", quantity: 2, unitPrice: 0, deposit: -25, vatRate: 19 }] }, "Laden");
+  assert.match(payout, /Auszahlung bar<\/span><span>0,50 €/);
+});
+
+test("CSV: Semikolon, Anführungszeichen, BOM", () => {
+  const csv = toCsv([
+    ["a", "b;c", 'd"e'],
+    [1, null, "x"],
+  ]);
+  assert.equal(csv, '﻿a;"b;c";"d""e"\r\n1;;x');
+});

@@ -1,36 +1,56 @@
-import { Settings as SettingsIcon, ShoppingCart } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fmtDateTimeDe } from "@shared/kassedruck";
-import DatenbankView from "./components/DatenbankView";
-import EinstellungenView, { type Section } from "./components/EinstellungenView";
-import KasseView, { type SyncStatus } from "./components/KasseView";
-import ScreenHeader from "./components/ScreenHeader";
-import ServerView from "./components/ServerView";
-import StartView, { type StartTarget } from "./components/StartView";
+import ArtikelView from "./components/ArtikelView";
+import BerichteView from "./components/BerichteView";
+import BonsView from "./components/BonsView";
+import EinstellungenView from "./components/EinstellungenView";
+import HomeView from "./components/HomeView";
+import KasseView from "./components/KasseView";
+import KassenbuchView from "./components/KassenbuchView";
+import ServerPage from "./components/ServerPage";
+import StatistikView from "./components/StatistikView";
+import { AppCtx, type AppState, type Page, type SyncStatus } from "./lib/app";
 import { backendKind } from "./lib/db";
-import { articleCount, getSettings, saveSettings, type SettingKey, type Settings } from "./lib/store";
+import { can as canDo, getSetting, getSettings, saveSettings, type SettingKey, type Settings } from "./lib/settings";
+import { articleCount } from "./lib/store";
 import { SYNC_INTERVAL_MS, syncArticles } from "./lib/sync";
-
-type Screen = "start" | StartTarget;
+import { ensureUsers, listUsers, type User } from "./lib/users";
+import LoginView from "./ui/LoginView";
+import Shell from "./ui/Shell";
+import { ToastProvider, useToast } from "./ui/ui";
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>("start");
-  const [section, setSection] = useState<Section>("z");
+  return (
+    <ToastProvider>
+      <Root />
+    </ToastProvider>
+  );
+}
+
+function Root() {
+  const toast = useToast();
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [users, setUsers] = useState<User[]>([]);
+  const [user, setUser] = useState<User | null>(null); // angemeldet
+  const [sessionUser, setSessionUser] = useState<User | null>(null); // bleibt beim Sperren erhalten (Warenkorb!)
+  const [lastUserId, setLastUserId] = useState<number | null>(null);
+  const [page, setPage] = useState<Page>("start");
+  const [pageArg, setPageArg] = useState<string | number | undefined>(undefined);
   const [count, setCount] = useState(0);
   const [syncing, setSyncing] = useState(false);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(null);
   const [storage, setStorage] = useState("");
-  const [openZ, setOpenZ] = useState<number | null>(null);
   const [dataVersion, setDataVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false);
   const syncingRef = useRef(false);
+  const lastActivity = useRef(Date.now());
 
   const reload = useCallback(async () => {
-    const [s, n] = await Promise.all([getSettings(), articleCount()]);
+    const [s, n, u] = await Promise.all([getSettings(), articleCount(), listUsers()]);
     setSettings(s);
     setCount(n);
-    return s;
+    setUsers(u);
   }, []);
 
   const bump = useCallback(() => setDataVersion((v) => v + 1), []);
@@ -54,13 +74,17 @@ export default function App() {
     }
   }, [reload, bump]);
 
-  // Start: Einstellungen laden und synchronisieren; danach alle 5 Minuten
+  // Start: Datenbank öffnen, Benutzer anlegen, Einstellungen laden, synchronisieren; danach alle 5 Minuten
   useEffect(() => {
     backendKind().then((k) =>
       setStorage(k === "tauri" ? "SQLite-Datei im App-Datenordner (%APPDATA%\\de.singhsmart.testkasse\\testkasse.sqlite)" : "Browser-Vorschau (localStorage)"),
     );
-    reload()
-      .then((s) => {
+    ensureUsers()
+      .then(reload)
+      .then(async () => {
+        const last = Number(await getSetting("lastUserId"));
+        if (Number.isInteger(last) && last > 0) setLastUserId(last);
+        const s = await getSettings();
         if (s.url && s.apiKey) sync();
       })
       .catch((e) => setError(String(e)));
@@ -72,6 +96,49 @@ export default function App() {
     return () => clearInterval(t);
   }, [reload, sync]);
 
+  // Darstellung: Hell/Dunkel und Schriftgröße
+  useEffect(() => {
+    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
+    const on = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    mq?.addEventListener("change", on);
+    return () => mq?.removeEventListener("change", on);
+  }, []);
+  const dark = settings ? settings.theme === "dunkel" || (settings.theme === "system" && systemDark) : false;
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", dark);
+    document.documentElement.style.fontSize = settings?.uiScale === "gross" ? "17.5px" : "16px";
+  }, [dark, settings?.uiScale]);
+
+  const lock = useCallback(() => setUser(null), []);
+
+  // automatische Sperre nach Inaktivität
+  useEffect(() => {
+    const mark = () => (lastActivity.current = Date.now());
+    window.addEventListener("pointerdown", mark);
+    window.addEventListener("keydown", mark);
+    const t = setInterval(() => {
+      const min = settings?.autoLockMinutes ?? 0;
+      if (user && min > 0 && Date.now() - lastActivity.current > min * 60_000) setUser(null);
+    }, 15_000);
+    return () => {
+      window.removeEventListener("pointerdown", mark);
+      window.removeEventListener("keydown", mark);
+      clearInterval(t);
+    };
+  }, [user, settings?.autoLockMinutes]);
+
+  // F12 sperrt überall
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "F12" && user) {
+        e.preventDefault();
+        lock();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [user, lock]);
+
   const save = useCallback(
     async (v: Partial<Record<SettingKey, string>>) => {
       await saveSettings(v);
@@ -80,106 +147,69 @@ export default function App() {
     [reload],
   );
 
-  const openSettings = useCallback((s?: string) => {
-    if (s) setSection(s as Section);
-    setScreen("einstellungen");
+  const navigate = useCallback((p: Page, arg?: string | number) => {
+    setPage(p);
+    setPageArg(arg);
   }, []);
-  const onOpenedZ = useCallback(() => setOpenZ(null), []);
+
+  const onLogin = useCallback(
+    (u: User, defaultPin: boolean) => {
+      // anderer Benutzer als vorher → Seite "Start", gleicher Benutzer → weiter, wo er war
+      if (sessionUser && sessionUser.id !== u.id) setPage("start");
+      setUser(u);
+      setSessionUser(u);
+      setLastUserId(u.id);
+      lastActivity.current = Date.now();
+      saveSettings({ lastUserId: String(u.id) });
+      toast(defaultPin ? "warn" : "ok", defaultPin ? `Willkommen, ${u.name}. Bitte die Standard-PIN 0000 unter Einstellungen → Mein Konto ändern.` : `Willkommen, ${u.name}.`);
+    },
+    [sessionUser, toast],
+  );
+
+  const state: AppState | null = useMemo(() => {
+    if (!settings || !sessionUser) return null;
+    return {
+      user: sessionUser,
+      settings,
+      articleCount: count,
+      dataVersion,
+      syncing,
+      syncStatus,
+      storage,
+      can: (p) => canDo(sessionUser, p, settings),
+      save,
+      reload,
+      bump,
+      sync,
+      navigate,
+      lock,
+    };
+  }, [settings, sessionUser, count, dataVersion, syncing, syncStatus, storage, save, reload, bump, sync, navigate, lock]);
 
   if (error) return <div className="p-8"><p className="alert-err">Die lokale Datenbank konnte nicht geöffnet werden: {error}</p></div>;
-  if (!settings) return <div className="p-8 text-sm text-gray-500">Kasse wird gestartet …</div>;
-
-  const configured = !!(settings.url && settings.apiKey);
-  const serverHint = !configured
-    ? "Noch nicht eingerichtet"
-    : syncStatus?.type === "offline"
-      ? "Offline – letzter Stand wird genutzt"
-      : syncStatus?.type === "err"
-        ? "Sync-Fehler – bitte prüfen"
-        : `Verbunden · Stand ${settings.lastSync ? fmtDateTimeDe(settings.lastSync) : "–"}`;
-  const home = () => setScreen("start");
+  if (!settings) return <div className="flex h-full items-center justify-center text-sm text-gray-500">Kasse wird gestartet …</div>;
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="min-h-0 flex-1">
-        {screen === "start" && (
-          <StartView onOpen={(t) => setScreen(t)} serverHint={serverHint} serverWarn={!configured || (syncStatus !== null && syncStatus.type !== "ok")} dbHint={`${count} Artikel lokal`} />
-        )}
-
-        {/* Kasse bleibt eingehängt, damit der Warenkorb beim Wechseln erhalten bleibt */}
-        <div className={screen === "kasse" ? "h-full" : "hidden"}>
-          <KasseView
-            active={screen === "kasse"}
-            cashier={settings.cashier}
-            cashiers={settings.cashiers}
-            onCashier={(c) => save({ cashier: c })}
-            shopName={settings.shopName}
-            autoPrint={settings.autoPrint}
-            receiptLayout={settings.receiptLayout}
-            articleCount={count}
-            dataVersion={dataVersion}
-            syncing={syncing}
-            syncStatus={syncStatus}
-            lastSync={settings.lastSync}
-            onSync={sync}
-            onHome={home}
-            onSettings={openSettings}
-          />
-        </div>
-
-        {screen === "server" && (
-          <div className="flex h-full flex-col">
-            <ScreenHeader title="Server" onHome={home}>
-              <button type="button" className="btn btn-primary" onClick={() => setScreen("kasse")}>
-                <ShoppingCart size={16} /> Zur Kasse
-              </button>
-            </ScreenHeader>
-            <main className="min-h-0 flex-1 overflow-y-auto p-5">
-              <ServerView settings={settings} syncing={syncing} syncStatus={syncStatus} articleCount={count} onSave={save} onSync={sync} />
-            </main>
-          </div>
-        )}
-
-        {screen === "datenbank" && (
-          <div className="flex h-full flex-col">
-            <ScreenHeader title="Datenbank" onHome={home}>
-              <button type="button" className="btn" onClick={() => openSettings("datenbank")}>
-                <SettingsIcon size={16} /> Einstellungen
-              </button>
-              <button type="button" className="btn btn-primary" onClick={() => setScreen("kasse")}>
-                <ShoppingCart size={16} /> Zur Kasse
-              </button>
-            </ScreenHeader>
-            <main className="min-h-0 flex-1 overflow-y-auto p-5">
-              <DatenbankView storage={storage} dataVersion={dataVersion} onHotkeysChanged={bump} />
-            </main>
-          </div>
-        )}
-
-        {screen === "einstellungen" && (
-          <EinstellungenView
-            section={section}
-            onSection={setSection}
-            openZ={openZ}
-            onOpenZ={(id) => {
-              setOpenZ(id);
-              setSection("z");
-            }}
-            onOpenedZ={onOpenedZ}
-            settings={settings}
-            syncing={syncing}
-            syncStatus={syncStatus}
-            articleCount={count}
-            storage={storage}
-            dataVersion={dataVersion}
-            onDataChanged={bump}
-            onSaveSettings={save}
-            onSync={sync}
-            onHome={home}
-            onKasse={() => setScreen("kasse")}
-          />
-        )}
-      </div>
-    </div>
+    <>
+      {state && (
+        <AppCtx.Provider value={state}>
+          <Shell page={page} dark={dark} onToggleDark={() => save({ theme: dark ? "hell" : "dunkel" })}>
+            {page === "start" && <HomeView />}
+            {/* Kasse bleibt eingehängt, damit der Warenkorb beim Seitenwechsel und Sperren erhalten bleibt */}
+            <div className={page === "kasse" ? "h-full" : "hidden"}>
+              <KasseView active={page === "kasse" && !!user} />
+            </div>
+            {page === "bons" && <BonsView openId={typeof pageArg === "number" ? pageArg : null} />}
+            {page === "berichte" && <BerichteView openId={typeof pageArg === "number" ? pageArg : null} />}
+            {page === "kassenbuch" && <KassenbuchView />}
+            {page === "statistik" && <StatistikView />}
+            {page === "artikel" && <ArtikelView />}
+            {page === "server" && <ServerPage />}
+            {page === "einstellungen" && <EinstellungenView section={typeof pageArg === "string" ? pageArg : undefined} />}
+          </Shell>
+        </AppCtx.Provider>
+      )}
+      {!user && <LoginView users={users} locked={!!sessionUser} lastUserId={lastUserId} onLogin={onLogin} />}
+    </>
   );
 }

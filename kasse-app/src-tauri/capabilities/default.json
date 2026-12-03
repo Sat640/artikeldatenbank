@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Rechte des Kassenfensters",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "dialog:default"]
 }

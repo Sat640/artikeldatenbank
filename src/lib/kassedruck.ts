@@ -3,6 +3,7 @@
  * Rein und ohne Abhängigkeiten – wird auch von der Windows-Kasse in `kasse-app/` verwendet.
  */
 import {
+  KIND_LABEL,
   PAYMENT_LABEL,
   TEST_NOTICE,
   fmtCents,
@@ -121,7 +122,9 @@ const COMMON: Record<string, BlockDef> = {
 export const BLOCK_DEFS: Record<LayoutKind, Record<string, BlockDef>> = {
   bon: {
     ...COMMON,
-    bonKopf: { label: "Bon-Nr. und Datum", hint: "Bon-Nr. 12      02.12.2026, 14:33" },
+    firma: { label: "Firmendaten", hint: "Adresse, Telefon, E-Mail (aus Einstellungen → Geschäft)", style: true },
+    steuer: { label: "Steuernummer / USt-IdNr.", hint: "Aus Einstellungen → Geschäft" },
+    bonKopf: { label: "Bon-Nr. und Datum", hint: "Bon-Nr. 12      02.12.2026, 14:33 (bei Storno mit Vermerk)" },
     kassierer: { label: "Kassierer", hint: "Kassierer: Name" },
     positionen: { label: "Artikelpositionen", hint: "Artikel, Menge, Preis, Pfand" },
     summe: { label: "Summe", hint: "SUMME, Anzahl Artikel, Pfand", textField: "titel", defaultText: "SUMME" },
@@ -131,6 +134,8 @@ export const BLOCK_DEFS: Record<LayoutKind, Record<string, BlockDef>> = {
   },
   z: {
     ...COMMON,
+    firma: { label: "Firmendaten", hint: "Adresse, Telefon, E-Mail (aus Einstellungen → Geschäft)", style: true },
+    steuer: { label: "Steuernummer / USt-IdNr.", hint: "Aus Einstellungen → Geschäft" },
     titel: { label: "Titel", hint: "Z-Bericht Nr. … bzw. X-Bericht" },
     zeitraum: { label: "Zeitraum", hint: "Von, Bis, Erstellt, Erstellt von" },
     anzahl: { label: "Anzahlen", hint: "Anzahl Bons, Bon-Nr. von–bis, Anzahl Artikel" },
@@ -139,6 +144,8 @@ export const BLOCK_DEFS: Record<LayoutKind, Record<string, BlockDef>> = {
     zahlarten: { label: "Zahlarten", hint: "Bar und Karte mit Anzahl", textField: "titel", defaultText: "Zahlarten" },
     kassierer: { label: "Umsatz je Kassierer", hint: "Je Kassierer Betrag und Anzahl", textField: "titel", defaultText: "Umsatz je Kassierer" },
     topArtikel: { label: "Top-10-Artikel", hint: "Meistverkaufte Artikel", textField: "titel", defaultText: "Top-10-Artikel" },
+    stornos: { label: "Stornos & Rabatte", hint: "Anzahl und Summe der Stornos/Retouren, Rabatte", textField: "titel", defaultText: "Stornos & Rabatte" },
+    kassenbestand: { label: "Kassenbestand", hint: "Anfangsbestand, Bar-Umsatz, Einlagen, Entnahmen, Soll, gezählt, Differenz", textField: "titel", defaultText: "Kassenbestand" },
   },
 };
 
@@ -147,6 +154,7 @@ const b = (type: string, extra: Partial<LayoutBlock> = {}): LayoutBlock => ({ id
 export const DEFAULT_LAYOUTS: Record<LayoutKind, LayoutBlock[]> = {
   bon: [
     b("laden", { align: "mitte", size: "gross", bold: true }),
+    b("firma", { align: "mitte" }),
     { ...b("linie"), id: "linie-1" },
     b("bonKopf"),
     b("kassierer"),
@@ -159,7 +167,9 @@ export const DEFAULT_LAYOUTS: Record<LayoutKind, LayoutBlock[]> = {
     { ...b("linie"), id: "linie-4" },
     b("mwst"),
     { ...b("linie"), id: "linie-5" },
+    b("steuer"),
     b("zHinweis"),
+    { ...b("text"), id: "text-dank", text: "Vielen Dank für Ihren Einkauf!", align: "mitte" },
   ],
   z: [
     b("laden", { align: "mitte", size: "gross", bold: true }),
@@ -175,6 +185,10 @@ export const DEFAULT_LAYOUTS: Record<LayoutKind, LayoutBlock[]> = {
     { ...b("linie"), id: "linie-4" },
     b("zahlarten"),
     { ...b("linie"), id: "linie-5" },
+    b("kassenbestand"),
+    { ...b("linie"), id: "linie-8" },
+    b("stornos"),
+    { ...b("linie"), id: "linie-9" },
     b("kassierer"),
     { ...b("linie"), id: "linie-6" },
     b("topArtikel"),
@@ -236,12 +250,33 @@ function styled(blk: LayoutBlock, inner: string, defaults: { align?: BlockAlign;
   return `<div style="${css}">${inner}</div>`;
 }
 
-function commonBlock(blk: LayoutBlock, shopName: string): string | null {
+/** Firmendaten für Bon und Z-Bericht (Einstellungen → Geschäft) */
+export type ShopInfo = {
+  name: string;
+  street?: string;
+  city?: string; // PLZ und Ort
+  phone?: string;
+  email?: string;
+  taxNo?: string; // Steuernummer
+  vatId?: string; // USt-IdNr.
+};
+
+const toShop = (s: string | ShopInfo): ShopInfo => (typeof s === "string" ? { name: s } : s);
+
+function commonBlock(blk: LayoutBlock, shop: ShopInfo): string | null {
   switch (blk.type) {
     case "testHinweis":
       return testBox();
     case "laden":
-      return styled(blk, escapeHtml(shopName), { align: "mitte", size: "gross", bold: true });
+      return styled(blk, escapeHtml(shop.name), { align: "mitte", size: "gross", bold: true });
+    case "firma": {
+      const lines = [shop.street, shop.city, shop.phone ? `Tel. ${shop.phone}` : "", shop.email].filter((x) => x && x.trim());
+      return lines.length ? styled(blk, lines.map((x) => escapeHtml(x)).join("\n"), { align: "mitte" }) : "";
+    }
+    case "steuer": {
+      const lines = [shop.taxNo ? `St.-Nr. ${shop.taxNo}` : "", shop.vatId ? `USt-IdNr. ${shop.vatId}` : ""].filter(Boolean);
+      return lines.length ? `<div class="center muted">${lines.map((x) => escapeHtml(x)).join("<br>")}</div>` : "";
+    }
     case "text":
       return blk.text?.trim() ? styled(blk, escapeHtml(blk.text)) : "";
     case "linie":
@@ -259,16 +294,31 @@ function commonBlock(blk: LayoutBlock, shopName: string): string | null {
 
 const heading = (blk: LayoutBlock, def: BlockDef) => escapeHtml(blk.text?.trim() || def.defaultText || "");
 
+function discountText(l: Receipt["lines"][number]) {
+  const r = l.discountRule;
+  if (r && r.kind === "prozent") return `Rabatt ${String(r.value).replace(".", ",")} %`;
+  return "Rabatt";
+}
+
 /** Inhalt eines Bons (ohne <html>), für Bildschirm und Druck */
-export function receiptHtml(r: Receipt, shopName: string, layout: LayoutBlock[] = DEFAULT_LAYOUTS.bon) {
+export function receiptHtml(r: Receipt, shop: string | ShopInfo, layout: LayoutBlock[] = DEFAULT_LAYOUTS.bon) {
+  const info = toShop(shop);
   const t = saleTotals(r.lines);
   const defs = BLOCK_DEFS.bon;
+  const kind = r.kind ?? "verkauf";
+  const card = r.payment === "karte" ? t.total : r.payment === "gemischt" ? (r.cardAmount ?? 0) : 0;
   const parts = sanitizeLayout(layout, "bon").map((blk) => {
-    const c = commonBlock(blk, shopName);
+    const c = commonBlock(blk, info);
     if (c !== null) return c;
     switch (blk.type) {
       case "bonKopf":
-        return row(`Bon-Nr. ${escapeHtml(r.no)}`, escapeHtml(fmtDateTimeDe(r.createdAt)));
+        return (
+          (kind !== "verkauf"
+            ? `<div class="title">${escapeHtml(KIND_LABEL[kind].toUpperCase())}${r.refNo ? ` zu Bon-Nr. ${escapeHtml(r.refNo)}` : ""}</div>`
+            : "") +
+          row(`Bon-Nr. ${escapeHtml(r.no)}`, escapeHtml(fmtDateTimeDe(r.createdAt))) +
+          (r.cancelledBy ? `<div class="center b">Storniert durch Bon-Nr. ${escapeHtml(r.cancelledBy)}</div>` : "")
+        );
       case "kassierer":
         return row(`Kassierer: ${escapeHtml(r.cashier)}`, "");
       case "positionen":
@@ -276,11 +326,15 @@ export function receiptHtml(r: Receipt, shopName: string, layout: LayoutBlock[] 
           r.lines
             .map((l) => {
               const L = vatLetter(l.vatRate);
-              let h = row(escapeHtml(l.name), `${fmtCents(l.quantity * l.unitPrice)} ${L}`);
-              if (l.quantity !== 1) h += `<div class="sub muted">${l.quantity} x ${fmtCents(l.unitPrice)}</div>`;
-              if (l.deposit > 0) {
+              const isLeergut = l.unitPrice === 0 && l.deposit < 0;
+              let h = isLeergut
+                ? row(escapeHtml(l.name), `${fmtCents(l.quantity * l.deposit)} ${L}`)
+                : row(escapeHtml(l.name), `${fmtCents(l.quantity * l.unitPrice)} ${L}`);
+              if (l.quantity !== 1) h += `<div class="sub muted">${l.quantity} x ${fmtCents(isLeergut ? l.deposit : l.unitPrice)}</div>`;
+              if (!isLeergut && l.deposit !== 0) {
                 h += row(`<span class="sub">Pfand ${l.quantity} x ${fmtCents(l.deposit)}</span>`, `${fmtCents(l.quantity * l.deposit)} ${L}`);
               }
+              if (l.discount) h += row(`<span class="sub">${escapeHtml(discountText(l))}</span>`, `${fmtCents(-l.discount)} ${L}`);
               return h;
             })
             .join("") || '<div class="muted">Keine Positionen</div>'
@@ -288,14 +342,15 @@ export function receiptHtml(r: Receipt, shopName: string, layout: LayoutBlock[] 
       case "summe":
         return (
           row(heading(blk, defs.summe), fmtCents(t.total), "big") +
-          row(`${t.itemCount} Artikel`, t.deposit > 0 ? `davon Pfand ${fmtCents(t.deposit)}` : "", "muted")
+          row(`${t.itemCount} Artikel`, t.deposit !== 0 ? `davon Pfand ${fmtCents(t.deposit)}` : "", "muted") +
+          (t.discount ? row("Ersparnis", fmtCents(t.discount), "muted") : "")
         );
       case "zahlung":
+        if (t.total < 0) return r.payment === "karte" ? row("Erstattung auf Karte", fmtCents(-t.total), "b") : row("Auszahlung bar", fmtCents(-t.total), "b");
         return (
           row("Zahlart", PAYMENT_LABEL[r.payment]) +
-          (r.payment === "bar"
-            ? row("Bar gegeben", fmtCents(r.given)) + row("Rückgeld", fmtCents(r.change), "b")
-            : row("Karte", fmtCents(t.total)))
+          (card ? row("Karte", fmtCents(card)) : "") +
+          (r.payment !== "karte" ? row("Bar gegeben", fmtCents(r.given)) + row("Rückgeld", fmtCents(r.change), "b") : "")
         );
       case "mwst":
         return vatTable(t.vat);
@@ -309,10 +364,11 @@ export function receiptHtml(r: Receipt, shopName: string, layout: LayoutBlock[] 
 }
 
 /** Inhalt eines Z-Berichts (oder der X-Vorschau, wenn zNo null ist) */
-export function zReportHtml(z: ZSummary, shopName: string, layout: LayoutBlock[] = DEFAULT_LAYOUTS.z) {
+export function zReportHtml(z: ZSummary, shop: string | ShopInfo, layout: LayoutBlock[] = DEFAULT_LAYOUTS.z) {
+  const info = toShop(shop);
   const defs = BLOCK_DEFS.z;
   const parts = sanitizeLayout(layout, "z").map((blk) => {
-    const c = commonBlock(blk, shopName);
+    const c = commonBlock(blk, info);
     if (c !== null) return c;
     switch (blk.type) {
       case "titel":
@@ -352,6 +408,26 @@ export function zReportHtml(z: ZSummary, shopName: string, layout: LayoutBlock[]
             ? z.topArticles.map((a, i) => row(`${i + 1}. ${escapeHtml(a.name)}`, `${a.quantity} St. ${fmtCents(a.amount)}`)).join("")
             : '<div class="muted">–</div>')
         );
+      case "stornos":
+        if (!z.refunds && z.discountTotal === undefined) return "";
+        return (
+          `<div class="b">${heading(blk, defs.stornos)}</div>` +
+          row(`Stornos/Retouren (${z.refunds?.count ?? 0})`, fmtCents(z.refunds?.amount ?? 0)) +
+          row("Rabatte gesamt", fmtCents(z.discountTotal ?? 0))
+        );
+      case "kassenbestand": {
+        const k = z.cash;
+        if (!k) return "";
+        return (
+          `<div class="b">${heading(blk, defs.kassenbestand)}</div>` +
+          row("Anfangsbestand", fmtCents(k.opening)) +
+          row("Bar-Umsatz", fmtCents(k.cashSales)) +
+          row("Einlagen", fmtCents(k.deposits)) +
+          row("Entnahmen", fmtCents(-k.withdrawals)) +
+          row("Soll-Bestand", fmtCents(k.expected), "b") +
+          (k.counted !== null ? row("Gezählt", fmtCents(k.counted)) + row("Differenz", fmtCents(k.difference), "b") : "")
+        );
+      }
       default:
         return "";
     }

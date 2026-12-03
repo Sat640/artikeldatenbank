@@ -4,7 +4,7 @@ import { fmtCents, type KasseArticle } from "@shared/kasse";
 import { HOTKEY_COLORS, hotkeysWithArticles, saveHotkeys, searchArticles, type Hotkey, type HotkeyColor, type HotkeyWithArticle } from "../lib/store";
 import { HOTKEY_CLASS } from "./KasseView";
 
-const COLOR_LABEL: Record<HotkeyColor, string> = { blau: "Blau", gruen: "Grün", gelb: "Gelb", rot: "Rot", lila: "Lila", grau: "Grau" };
+const COLOR_LABEL: Record<HotkeyColor, string> = { blau: "Blau", gruen: "Grün", gelb: "Gelb", rot: "Rot", lila: "Lila", grau: "Grau", tuerkis: "Türkis", orange: "Orange" };
 
 /** Festlegen, welche Artikel-Buttons auf der Kasse angezeigt werden */
 export default function SchnelltastenView({ onChanged }: { onChanged: () => void }) {
@@ -23,7 +23,7 @@ export default function SchnelltastenView({ onChanged }: { onChanged: () => void
 
   const persist = async (next: HotkeyWithArticle[]) => {
     setList(next);
-    await saveHotkeys(next.map(({ articleId, label, color }): Hotkey => ({ articleId, label, color })));
+    await saveHotkeys(next.map(({ articleId, label, color, group }): Hotkey => ({ articleId, label, color, group })));
     onChanged();
   };
 
@@ -65,7 +65,7 @@ export default function SchnelltastenView({ onChanged }: { onChanged: () => void
                     type="button"
                     className="btn btn-sm"
                     disabled={has}
-                    onClick={() => persist([...list, { articleId: a.id, label: "", color: "blau", article: a }])}
+                    onClick={() => persist([...list, { articleId: a.id, label: "", color: "blau", group: "", article: a }])}
                   >
                     <Plus size={14} /> {has ? "Schon vorhanden" : "Hinzufügen"}
                   </button>
@@ -78,6 +78,12 @@ export default function SchnelltastenView({ onChanged }: { onChanged: () => void
 
       <div className="card space-y-3">
         <h2 className="h2">Schnelltasten auf der Kasse ({list.length})</h2>
+        <p className="text-xs text-gray-500">Mit „Gruppe“ werden die Tasten auf der Kasse in Reiter aufgeteilt (z. B. Obst, Backwaren, Getränke).</p>
+        <datalist id="hotkey-groups">
+          {[...new Set(list.map((h) => h.group).filter(Boolean))].map((g) => (
+            <option key={g} value={g} />
+          ))}
+        </datalist>
         {list.length === 0 ? (
           <p className="text-sm text-gray-500">Noch keine Schnelltasten.</p>
         ) : (
@@ -97,6 +103,16 @@ export default function SchnelltastenView({ onChanged }: { onChanged: () => void
                     onChange={(e) => setList((l) => l.map((x, k) => (k === i ? { ...x, label: e.target.value } : x)))}
                     onBlur={() => persist(list)}
                     aria-label="Beschriftung"
+                  />
+                  <input
+                    className="input mt-1 py-1"
+                    placeholder="Gruppe, z. B. Obst, Getränke (optional)"
+                    value={h.group}
+                    maxLength={30}
+                    list="hotkey-groups"
+                    onChange={(e) => setList((l) => l.map((x, k) => (k === i ? { ...x, group: e.target.value } : x)))}
+                    onBlur={() => persist(list)}
+                    aria-label="Gruppe"
                   />
                 </div>
                 <div className="flex gap-1" role="radiogroup" aria-label="Farbe">

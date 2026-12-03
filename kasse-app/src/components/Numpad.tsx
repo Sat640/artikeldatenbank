@@ -7,7 +7,7 @@ const keep = (e: React.MouseEvent) => e.preventDefault();
 
 const TONE = {
   normal: "border-gray-300 bg-white text-slate-800 hover:bg-gray-50 active:bg-gray-200",
-  red: "border-red-300 bg-red-50 text-red-700 hover:bg-red-100 active:bg-red-200",
+  red: "border-red-300 bg-red-50 text-red-700 hover:bg-red-100 active:bg-red-200 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300",
   primary: "border-brand-600 bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-700",
 };
 

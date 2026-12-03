@@ -1,9 +1,9 @@
 import { CheckCircle2, CloudOff, Eye, EyeOff, RefreshCw, Save, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { fmtDateTimeDe } from "@shared/kassedruck";
-import type { Settings } from "../lib/store";
+import type { Settings } from "../lib/settings";
 import { SYNC_INTERVAL_MS, syncUrl, validBaseUrl } from "../lib/sync";
-import type { SyncStatus } from "./KasseView";
+import type { SyncStatus } from "../lib/app";
 
 /** Verbindung zur Artikeldatenbank (Website) und Synchronisierung */
 export default function ServerView({

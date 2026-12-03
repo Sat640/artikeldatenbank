@@ -11,6 +11,7 @@ import {
   type BlockSize,
   type LayoutBlock,
   type LayoutKind,
+  type ShopInfo,
 } from "@shared/kassedruck";
 import BonPreview from "./BonPreview";
 
@@ -70,12 +71,12 @@ const newId = (type: string) => `${type}-${Date.now().toString(36)}-${(idCounter
 export default function LayoutEditor({
   kind,
   layout,
-  shopName,
+  shop,
   onSave,
 }: {
   kind: LayoutKind;
   layout: LayoutBlock[];
-  shopName: string;
+  shop: ShopInfo;
   onSave: (layout: LayoutBlock[]) => Promise<void>;
 }) {
   const defs = BLOCK_DEFS[kind];
@@ -122,16 +123,17 @@ export default function LayoutEditor({
   };
 
   const doc = useMemo(() => {
-    if (kind === "bon") return printDocument("Bon-Vorschau", receiptHtml(SAMPLE_RECEIPT, shopName, blocks));
+    if (kind === "bon") return printDocument("Bon-Vorschau", receiptHtml(SAMPLE_RECEIPT, shop, blocks));
     const z = buildZSummary(SAMPLE_SALES, {
       zNo: 5,
       createdAt: new Date().toISOString(),
       createdBy: "Anna",
       periodFrom: new Date(Date.now() - 8 * 3600_000).toISOString(),
       periodTo: new Date().toISOString(),
+      cash: { opening: 10000, deposits: 0, withdrawals: 2000, counted: 8930 },
     });
-    return printDocument("Z-Bericht-Vorschau", zReportHtml(z, shopName, blocks));
-  }, [kind, blocks, shopName]);
+    return printDocument("Z-Bericht-Vorschau", zReportHtml(z, shop, blocks));
+  }, [kind, blocks, shop]);
 
   const addable = Object.entries(defs).filter(([, d]) => !d.locked);
 

@@ -17,7 +17,7 @@ import {
   saleTotals,
   setQuantity,
   type KasseArticle,
-  type Payment,
+  type PayMethod,
   type Receipt,
   type SaleLine,
 } from "@/lib/kasse";
@@ -47,7 +47,7 @@ function beep(ok: boolean) {
 
 export default function Kasse({ shopName }: { shopName: string }) {
   const [lines, setLines] = useState<SaleLine[]>([]);
-  const [payment, setPayment] = useState<Payment>("bar");
+  const [payment, setPayment] = useState<PayMethod>("bar");
   const [givenText, setGivenText] = useState("");
   const [msg, setMsg] = useState<Msg>(null);
   const [busy, setBusy] = useState(false);
@@ -366,7 +366,7 @@ export default function Kasse({ shopName }: { shopName: string }) {
               <div>
                 <div className="label">Zahlart</div>
                 <div className="grid grid-cols-2 gap-2">
-                  {(["bar", "karte"] as Payment[]).map((p) => {
+                  {(["bar", "karte"] as PayMethod[]).map((p) => {
                     const Icon = p === "bar" ? Banknote : CreditCard;
                     return (
                       <button

@@ -1,136 +1,741 @@
-import { Database, FileChartColumn, FileText, LayoutGrid, ReceiptText, ScrollText, Server, ShoppingCart, UserCog, type LucideIcon } from "lucide-react";
-import { useCallback } from "react";
+import {
+  Building2,
+  Database,
+  FileText,
+  Info,
+  Keyboard,
+  KeyRound,
+  LayoutGrid,
+  Monitor,
+  Moon,
+  Palette,
+  Plus,
+  Printer,
+  Save,
+  ScrollText,
+  Server,
+  ShieldCheck,
+  ShoppingCart,
+  Sun,
+  Trash2,
+  Upload,
+  UserCog,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { fmtCents, parseEuro } from "@shared/kasse";
 import type { LayoutBlock } from "@shared/kassedruck";
-import type { Settings } from "../lib/store";
-import AllgemeinView from "./AllgemeinView";
-import DatenbankView from "./DatenbankView";
+import { useApp } from "../lib/app";
+import { datedName, openTextFile, saveTextFile } from "../lib/files";
+import { PERMISSION_LABEL, type Permissions } from "../lib/settings";
+import { createBackup, dbStats, deleteAllSales, exportArticlesCsv, exportZCsv, restoreBackup } from "../lib/store";
+import { ROLE_LABEL, changeOwnPin, deleteUser, listUsers, saveUser, type Role, type User } from "../lib/users";
+import { Field, Modal, Segmented, Toggle, useToast } from "../ui/ui";
 import LayoutEditor from "./LayoutEditor";
-import type { SyncStatus } from "./KasseView";
 import SchnelltastenView from "./SchnelltastenView";
-import ScreenHeader from "./ScreenHeader";
 import ServerView from "./ServerView";
-import VerkaeufeView from "./VerkaeufeView";
-import ZBerichtView from "./ZBerichtView";
 
-export type Section = "z" | "bons" | "schnelltasten" | "bonLayout" | "zLayout" | "allgemein" | "server" | "datenbank";
+type SectionId = "konto" | "geschaeft" | "benutzer" | "kasse" | "schnelltasten" | "druck" | "bonLayout" | "zLayout" | "darstellung" | "server" | "daten" | "tasten" | "info";
 
-const SECTIONS: { id: Section; label: string; icon: LucideIcon; hint: string }[] = [
-  { id: "z", label: "Z-Bericht", icon: FileChartColumn, hint: "X-Vorschau, Tagesabschluss" },
-  { id: "bons", label: "Bonhistorie", icon: ReceiptText, hint: "Alle Bons, drucken, löschen" },
-  { id: "schnelltasten", label: "Schnelltasten", icon: LayoutGrid, hint: "Buttons auf der Kasse" },
-  { id: "bonLayout", label: "Bon-Layout", icon: ScrollText, hint: "Aufbau des Kassenbons" },
-  { id: "zLayout", label: "Z-Bericht-Layout", icon: FileText, hint: "Aufbau des Z-Berichts" },
-  { id: "allgemein", label: "Kassierer & Bon", icon: UserCog, hint: "Kassierer, Ladenname, Druck" },
-  { id: "server", label: "Server", icon: Server, hint: "Verbindung & Synchronisierung" },
-  { id: "datenbank", label: "Datenbank", icon: Database, hint: "Artikel & Kennzahlen" },
+const SECTIONS: { id: SectionId; label: string; icon: LucideIcon; hint: string; admin?: boolean; group: string }[] = [
+  { id: "konto", label: "Mein Konto", icon: KeyRound, hint: "PIN ändern", group: "Persönlich" },
+  { id: "darstellung", label: "Darstellung", icon: Palette, hint: "Hell/Dunkel, Größe", group: "Persönlich" },
+  { id: "tasten", label: "Tastenkürzel", icon: Keyboard, hint: "F-Tasten der Kasse", group: "Persönlich" },
+  { id: "geschaeft", label: "Geschäft", icon: Building2, hint: "Name, Adresse, Steuernummer", admin: true, group: "Kasse" },
+  { id: "kasse", label: "Kasse & Zahlung", icon: ShoppingCart, hint: "Zahlarten, Rabatte, Leergut", admin: true, group: "Kasse" },
+  { id: "schnelltasten", label: "Schnelltasten", icon: LayoutGrid, hint: "Buttons auf der Kasse", admin: true, group: "Kasse" },
+  { id: "druck", label: "Bon & Druck", icon: Printer, hint: "Druckart, Kopien", admin: true, group: "Kasse" },
+  { id: "bonLayout", label: "Bon-Layout", icon: ScrollText, hint: "Aufbau des Kassenbons", admin: true, group: "Kasse" },
+  { id: "zLayout", label: "Z-Bericht-Layout", icon: FileText, hint: "Aufbau des Z-Berichts", admin: true, group: "Kasse" },
+  { id: "benutzer", label: "Benutzer & Rechte", icon: Users, hint: "Kassierer, PINs, Rechte", admin: true, group: "Verwaltung" },
+  { id: "server", label: "Server", icon: Server, hint: "Verbindung & Synchronisierung", admin: true, group: "Verwaltung" },
+  { id: "daten", label: "Daten & Sicherung", icon: Database, hint: "Sicherung, Export, Löschen", admin: true, group: "Verwaltung" },
+  { id: "info", label: "Über", icon: Info, hint: "Version, Hinweise", group: "Verwaltung" },
 ];
 
-export default function EinstellungenView({
-  section,
-  onSection,
-  openZ,
-  onOpenZ,
-  onOpenedZ,
-  settings,
-  syncing,
-  syncStatus,
-  articleCount,
-  storage,
-  dataVersion,
-  onDataChanged,
-  onSaveSettings,
-  onSync,
-  onHome,
-  onKasse,
-}: {
-  section: Section;
-  onSection: (s: Section) => void;
-  openZ: number | null;
-  onOpenZ: (id: number) => void;
-  onOpenedZ: () => void;
-  settings: Settings;
-  syncing: boolean;
-  syncStatus: SyncStatus;
-  articleCount: number;
-  storage: string;
-  dataVersion: number;
-  onDataChanged: () => void;
-  onSaveSettings: (v: Record<string, string>) => Promise<void>;
-  onSync: () => Promise<void>;
-  onHome: () => void;
-  onKasse: () => void;
-}) {
-  const saveBon = useCallback((l: LayoutBlock[]) => onSaveSettings({ receiptLayout: JSON.stringify(l) }), [onSaveSettings]);
-  const saveZ = useCallback((l: LayoutBlock[]) => onSaveSettings({ zLayout: JSON.stringify(l) }), [onSaveSettings]);
+export default function EinstellungenView({ section: initial }: { section?: string }) {
+  const app = useApp();
+  const isAdmin = app.user.role === "admin";
+  const visible = SECTIONS.filter((s) => !s.admin || isAdmin);
+  const [section, setSection] = useState<SectionId>(() => (visible.some((s) => s.id === initial) ? (initial as SectionId) : isAdmin ? "geschaeft" : "konto"));
+  useEffect(() => {
+    if (initial && visible.some((s) => s.id === initial)) setSection(initial as SectionId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial]);
+  const current = SECTIONS.find((s) => s.id === section)!;
+  const groups = [...new Set(visible.map((s) => s.group))];
+
   return (
-    <div className="flex h-full flex-col">
-      <ScreenHeader title="Einstellungen" onHome={onHome}>
-        <button type="button" className="btn btn-primary" onClick={onKasse}>
-          <ShoppingCart size={16} /> Zur Kasse
+    <div className="flex h-full">
+      <nav className="w-64 shrink-0 overflow-y-auto border-r border-gray-200 bg-white p-3" aria-label="Einstellungen">
+        {groups.map((g) => (
+          <div key={g} className="mb-3">
+            <div className="px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wider text-gray-400 uppercase">{g}</div>
+            {visible
+              .filter((s) => s.group === g)
+              .map((s) => {
+                const I = s.icon;
+                const active = s.id === section;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setSection(s.id)}
+                    aria-current={active ? "page" : undefined}
+                    className={`flex w-full items-start gap-3 rounded-lg px-3 py-2 text-left transition ${active ? "bg-brand-50 text-brand-700" : "text-slate-700 hover:bg-gray-100"}`}
+                  >
+                    <I size={17} className="mt-0.5 shrink-0" />
+                    <span>
+                      <span className="block text-sm font-semibold">{s.label}</span>
+                      <span className="block text-xs text-gray-500">{s.hint}</span>
+                    </span>
+                  </button>
+                );
+              })}
+          </div>
+        ))}
+      </nav>
+      <main className="min-w-0 flex-1 overflow-y-auto p-6">
+        <h1 className="h1 mb-1">{current.label}</h1>
+        <p className="mb-5 text-sm text-gray-500">{current.hint}</p>
+        {section === "konto" && <KontoSection />}
+        {section === "geschaeft" && <GeschaeftSection />}
+        {section === "benutzer" && <BenutzerSection />}
+        {section === "kasse" && <KasseSection />}
+        {section === "schnelltasten" && <SchnelltastenView onChanged={app.bump} />}
+        {section === "druck" && <DruckSection onLayout={setSection} />}
+        {section === "bonLayout" && <LayoutSection kind="bon" />}
+        {section === "zLayout" && <LayoutSection kind="z" />}
+        {section === "darstellung" && <DarstellungSection />}
+        {section === "server" && <ServerView settings={app.settings} syncing={app.syncing} syncStatus={app.syncStatus} articleCount={app.articleCount} onSave={app.save} onSync={app.sync} />}
+        {section === "daten" && <DatenSection />}
+        {section === "tasten" && <TastenSection />}
+        {section === "info" && <InfoSection />}
+      </main>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Mein Konto
+
+function KontoSection() {
+  const app = useApp();
+  const toast = useToast();
+  const [oldPin, setOld] = useState("");
+  const [pin, setPin] = useState("");
+  const [pin2, setPin2] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const save = async () => {
+    setError(null);
+    if (pin !== pin2) return setError("Die neuen PINs stimmen nicht überein.");
+    try {
+      await changeOwnPin(app.user.id, oldPin, pin);
+      setOld("");
+      setPin("");
+      setPin2("");
+      toast("ok", "PIN geändert.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  const pinInput = (id: string, label: string, v: string, set: (s: string) => void) => (
+    <Field label={label} htmlFor={id}>
+      <input id={id} type="password" inputMode="numeric" autoComplete="off" className="input tracking-[0.4em]" value={v} maxLength={8} onChange={(e) => set(e.target.value.replace(/\D/g, ""))} />
+    </Field>
+  );
+  return (
+    <div className="max-w-xl space-y-4">
+      <div className="card flex items-center gap-4">
+        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-100 text-lg font-semibold text-brand-700">{app.user.name.slice(0, 2).toUpperCase()}</span>
+        <div>
+          <div className="font-semibold text-slate-900">{app.user.name}</div>
+          <div className="text-sm text-gray-500">{ROLE_LABEL[app.user.role]}</div>
+        </div>
+      </div>
+      <div className="card space-y-4">
+        <h2 className="h2">PIN ändern</h2>
+        {pinInput("pin-old", "Bisherige PIN", oldPin, setOld)}
+        <div className="grid grid-cols-2 gap-3">
+          {pinInput("pin-new", "Neue PIN (4–8 Ziffern)", pin, setPin)}
+          {pinInput("pin-new2", "Neue PIN wiederholen", pin2, setPin2)}
+        </div>
+        {error && <p className="alert-err">{error}</p>}
+        <button type="button" className="btn btn-primary" onClick={save} disabled={!oldPin || pin.length < 4}>
+          <Save size={16} /> PIN speichern
         </button>
-      </ScreenHeader>
-      <div className="flex min-h-0 flex-1">
-        <nav className="w-60 shrink-0 space-y-1 overflow-y-auto border-r border-gray-200 bg-white p-3" aria-label="Einstellungen">
-          {SECTIONS.map((s) => {
-            const Icon = s.icon;
-            const active = s.id === section;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => onSection(s.id)}
-                aria-current={active ? "page" : undefined}
-                className={`flex w-full items-start gap-3 rounded-md px-3 py-2.5 text-left transition ${active ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-gray-100"}`}
-              >
-                <Icon size={18} className="mt-0.5 shrink-0" />
-                <span>
-                  <span className="block text-sm font-semibold">{s.label}</span>
-                  <span className={`block text-xs ${active ? "text-slate-300" : "text-gray-500"}`}>{s.hint}</span>
-                </span>
-              </button>
-            );
-          })}
-        </nav>
-        <main className="min-w-0 flex-1 overflow-y-auto p-5">
-          {section === "z" && <ZBerichtView shopName={settings.shopName} layout={settings.zLayout} cashier={settings.cashier} active openId={openZ} onOpened={onOpenedZ} />}
-          {section === "bons" && <VerkaeufeView shopName={settings.shopName} layout={settings.receiptLayout} active onOpenZ={onOpenZ} />}
-          {section === "schnelltasten" && (
-            <>
-              <h1 className="h1 mb-4">Schnelltasten</h1>
-              <SchnelltastenView onChanged={onDataChanged} />
-            </>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Geschäft
+
+function GeschaeftSection() {
+  const app = useApp();
+  const toast = useToast();
+  const s = app.settings;
+  const [v, setV] = useState({
+    shopNameOverride: s.shopNameOverride,
+    shopStreet: s.shop.street ?? "",
+    shopCity: s.shop.city ?? "",
+    shopPhone: s.shop.phone ?? "",
+    shopEmail: s.shop.email ?? "",
+    shopTaxNo: s.shop.taxNo ?? "",
+    shopVatId: s.shop.vatId ?? "",
+  });
+  const f = (key: keyof typeof v, label: string, placeholder = "", hint?: string) => (
+    <Field label={label} htmlFor={key} hint={hint}>
+      <input id={key} className="input" value={v[key]} placeholder={placeholder} maxLength={80} onChange={(e) => setV((x) => ({ ...x, [key]: e.target.value }))} />
+    </Field>
+  );
+  return (
+    <div className="max-w-2xl space-y-4">
+      <div className="card space-y-4">
+        {f("shopNameOverride", "Name des Geschäfts", s.syncedShopName || "Singh's Mart", "Leer = Name aus der Artikeldatenbank")}
+        <div className="grid gap-4 sm:grid-cols-2">
+          {f("shopStreet", "Straße und Hausnummer", "Hauptstraße 1")}
+          {f("shopCity", "PLZ und Ort", "12345 Musterstadt")}
+          {f("shopPhone", "Telefon", "0123 456789")}
+          {f("shopEmail", "E-Mail", "info@example.de")}
+          {f("shopTaxNo", "Steuernummer", "12/345/67890")}
+          {f("shopVatId", "USt-IdNr.", "DE123456789")}
+        </div>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={async () => {
+            await app.save(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim()])));
+            toast("ok", "Gespeichert.");
+          }}
+        >
+          <Save size={16} /> Speichern
+        </button>
+      </div>
+      <p className="text-xs text-gray-500">Adresse und Steuernummer erscheinen auf dem Bon über die Bausteine „Firmendaten“ und „Steuernummer / USt-IdNr.“ im Bon-Layout.</p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Benutzer & Rechte
+
+function BenutzerSection() {
+  const app = useApp();
+  const toast = useToast();
+  const [users, setUsers] = useState<User[]>([]);
+  const [edit, setEdit] = useState<Partial<User> & { pin?: string } | null>(null);
+  const load = useCallback(() => listUsers().then(setUsers), []);
+  useEffect(() => {
+    load();
+  }, [load]);
+  const perms = app.settings.permissions;
+
+  return (
+    <div className="max-w-3xl space-y-5">
+      <div className="card overflow-hidden p-0 sm:p-0">
+        <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3">
+          <h2 className="h2">Benutzer</h2>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setEdit({ name: "", role: "kassierer", active: true, pin: "" })}>
+            <Plus size={14} /> Neuer Benutzer
+          </button>
+        </div>
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Rolle</th>
+              <th>Status</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {users.map((u) => (
+              <tr key={u.id}>
+                <td className="font-medium text-slate-900">
+                  {u.name} {u.id === app.user.id && <span className="badge ml-1 bg-brand-100 text-brand-700">du</span>}
+                </td>
+                <td>
+                  <span className={`badge ${u.role === "admin" ? "bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300" : "bg-gray-100 text-gray-700"}`}>
+                    {u.role === "admin" && <ShieldCheck size={12} />} {ROLE_LABEL[u.role]}
+                  </span>
+                </td>
+                <td>{u.active ? <span className="text-sm text-green-600">aktiv</span> : <span className="text-sm text-gray-500">gesperrt</span>}</td>
+                <td className="text-right">
+                  <button type="button" className="btn btn-sm" onClick={() => setEdit({ ...u, pin: "" })}>
+                    <UserCog size={14} /> Bearbeiten
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="card">
+        <h2 className="h2">Rechte für Kassierer</h2>
+        <p className="mb-2 text-sm text-gray-500">Administratoren dürfen immer alles. Einstellungen, Benutzer, Server und das Löschen von Daten sind nur für Administratoren.</p>
+        <div className="divide-y divide-gray-100">
+          {(Object.keys(PERMISSION_LABEL) as (keyof Permissions)[]).map((k) => (
+            <Toggle key={k} label={PERMISSION_LABEL[k]} checked={perms[k]} onChange={(v) => app.save({ permissions: JSON.stringify({ ...perms, [k]: v }) })} />
+          ))}
+        </div>
+        <div className="mt-3 max-w-xs">
+          <Field label="Höchstrabatt für Kassierer (%)" htmlFor="maxrabatt">
+            <input
+              id="maxrabatt"
+              className="input"
+              inputMode="numeric"
+              defaultValue={app.settings.maxDiscountPct}
+              onBlur={(e) => {
+                const n = Math.max(0, Math.min(100, Math.trunc(Number(e.target.value) || 0)));
+                app.save({ maxDiscountPct: String(n) });
+              }}
+            />
+          </Field>
+        </div>
+      </div>
+
+      {edit && (
+        <UserDialog
+          user={edit}
+          onClose={() => setEdit(null)}
+          onSaved={() => {
+            setEdit(null);
+            load();
+            app.reload();
+            toast("ok", "Benutzer gespeichert.");
+          }}
+          onDeleted={() => {
+            setEdit(null);
+            load();
+            app.reload();
+            toast("ok", "Benutzer gelöscht.");
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function UserDialog({ user, onClose, onSaved, onDeleted }: { user: Partial<User> & { pin?: string }; onClose: () => void; onSaved: () => void; onDeleted: () => void }) {
+  const app = useApp();
+  const [name, setName] = useState(user.name ?? "");
+  const [role, setRole] = useState<Role>(user.role ?? "kassierer");
+  const [active, setActive] = useState(user.active ?? true);
+  const [pin, setPin] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const save = async () => {
+    try {
+      await saveUser({ id: user.id, name, role, active, pin: pin || undefined });
+      onSaved();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  return (
+    <Modal
+      title={user.id ? `Benutzer: ${user.name}` : "Neuer Benutzer"}
+      icon={UserCog}
+      onClose={onClose}
+      footer={
+        <>
+          {user.id && user.id !== app.user.id && (
+            <button
+              type="button"
+              className="btn mr-auto text-red-600"
+              onClick={async () => {
+                if (!confirm(`${user.name} löschen? Verkäufe bleiben mit dem Namen erhalten.`)) return;
+                try {
+                  await deleteUser(user.id!);
+                  onDeleted();
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : String(e));
+                }
+              }}
+            >
+              <Trash2 size={15} /> Löschen
+            </button>
           )}
-          {section === "bonLayout" && (
-            <>
-              <h1 className="h1 mb-4">Bon-Layout</h1>
-              <LayoutEditor kind="bon" layout={settings.receiptLayout} shopName={settings.shopName} onSave={saveBon} />
-            </>
-          )}
-          {section === "zLayout" && (
-            <>
-              <h1 className="h1 mb-4">Z-Bericht-Layout</h1>
-              <LayoutEditor kind="z" layout={settings.zLayout} shopName={settings.shopName} onSave={saveZ} />
-            </>
-          )}
-          {section === "allgemein" && (
-            <>
-              <h1 className="h1 mb-4">Kassierer & Bon</h1>
-              <AllgemeinView settings={settings} onSave={onSaveSettings} />
-            </>
-          )}
-          {section === "server" && (
-            <>
-              <h1 className="h1 mb-4">Server</h1>
-              <ServerView settings={settings} syncing={syncing} syncStatus={syncStatus} articleCount={articleCount} onSave={onSaveSettings} onSync={onSync} />
-            </>
-          )}
-          {section === "datenbank" && (
-            <>
-              <h1 className="h1 mb-4">Datenbank</h1>
-              <DatenbankView storage={storage} dataVersion={dataVersion} onHotkeysChanged={onDataChanged} />
-            </>
-          )}
-        </main>
+          <button type="button" className="btn" onClick={onClose}>
+            Abbrechen
+          </button>
+          <button type="button" className="btn btn-primary" onClick={save}>
+            Speichern
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <Field label="Name" htmlFor="u-name">
+          <input id="u-name" autoFocus className="input" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <div>
+          <div className="label">Rolle</div>
+          <Segmented
+            label="Rolle"
+            value={role}
+            onChange={setRole}
+            options={[
+              { value: "kassierer", label: "Kassierer" },
+              { value: "admin", label: "Administrator" },
+            ]}
+          />
+        </div>
+        <Field label={user.id ? "Neue PIN (leer = unverändert)" : "PIN (4–8 Ziffern)"} htmlFor="u-pin">
+          <input id="u-pin" type="password" inputMode="numeric" autoComplete="off" className="input tracking-[0.4em]" value={pin} maxLength={8} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} />
+        </Field>
+        <Toggle label="Aktiv" hint="Gesperrte Benutzer können sich nicht anmelden." checked={active} onChange={setActive} />
+        {error && <p className="alert-err">{error}</p>}
+      </div>
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------- Kasse & Zahlung
+
+function KasseSection() {
+  const app = useApp();
+  const toast = useToast();
+  const s = app.settings;
+  const [notes, setNotes] = useState(s.quickNotes.map((c) => (c / 100).toString().replace(".", ",")).join("; "));
+  const [presets, setPresets] = useState(s.discountPresets.join("; "));
+  const vatOpts = [
+    { value: "19", label: "19 %" },
+    { value: "7", label: "7 %" },
+    { value: "0", label: "0 %" },
+  ];
+  return (
+    <div className="max-w-2xl space-y-5">
+      <div className="card divide-y divide-gray-100">
+        <Toggle label="Kartenzahlung" hint="Zahlart „Karte“ anbieten (ohne Terminal-Anbindung)." checked={s.cardEnabled} onChange={(v) => app.save({ cardEnabled: v ? "1" : "0" })} />
+        <Toggle label="Gemischte Zahlung (Bar + Karte)" checked={s.mixedEnabled} disabled={!s.cardEnabled} onChange={(v) => app.save({ mixedEnabled: v ? "1" : "0" })} />
+        <Toggle label="Töne beim Scannen" checked={s.sound} onChange={(v) => app.save({ sound: v ? "1" : "0" })} />
+        <Toggle label="Leeren des Warenkorbs bestätigen" checked={s.confirmClear} onChange={(v) => app.save({ confirmClear: v ? "1" : "0" })} />
+        <Toggle label="Nach dem Z-Bericht nach Anfangsbestand fragen" checked={s.askOpening} onChange={(v) => app.save({ askOpening: v ? "1" : "0" })} />
+      </div>
+      <div className="card space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <div className="label">MwSt für freie Artikel</div>
+            <Segmented label="MwSt freie Artikel" value={String(s.freeItemVat)} onChange={(v) => app.save({ freeItemVat: v })} options={vatOpts} />
+          </div>
+          <div>
+            <div className="label">MwSt auf Leergut</div>
+            <Segmented label="MwSt Leergut" value={String(s.leergutVat)} onChange={(v) => app.save({ leergutVat: v })} options={vatOpts} />
+          </div>
+        </div>
+        <Field label="Schnellbeträge beim Bezahlen (€, mit ; getrennt)" htmlFor="notes" hint="Standard: 5; 10; 20; 50">
+          <input id="notes" className="input" value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </Field>
+        <Field label="Rabatt-Vorschläge (%, mit ; getrennt)" htmlFor="presets" hint="Standard: 5; 10; 20; 50">
+          <input id="presets" className="input" value={presets} onChange={(e) => setPresets(e.target.value)} />
+        </Field>
+        <Field label="Automatisch sperren nach (Minuten, 0 = nie)" htmlFor="autolock">
+          <input
+            id="autolock"
+            className="input max-w-32"
+            inputMode="numeric"
+            defaultValue={s.autoLockMinutes}
+            onBlur={(e) => app.save({ autoLockMinutes: String(Math.max(0, Math.min(240, Math.trunc(Number(e.target.value) || 0)))) })}
+          />
+        </Field>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={async () => {
+            const n = notes
+              .split(/[;\s]+/)
+              .map((x) => parseEuro(x))
+              .filter((x): x is number => x !== null && x > 0);
+            const p = presets
+              .split(/[;\s]+/)
+              .map((x) => Number(x.replace(",", ".")))
+              .filter((x) => x > 0 && x <= 100);
+            await app.save({ quickNotes: JSON.stringify(n.length ? n : [500, 1000, 2000, 5000]), discountPresets: JSON.stringify(p.length ? p : [5, 10, 20, 50]) });
+            toast("ok", `Gespeichert: ${(n.length ? n : [500, 1000, 2000, 5000]).map(fmtCents).join(", ")}`);
+          }}
+        >
+          <Save size={16} /> Speichern
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Bon & Druck
+
+function DruckSection({ onLayout }: { onLayout: (s: SectionId) => void }) {
+  const app = useApp();
+  const s = app.settings;
+  return (
+    <div className="max-w-2xl space-y-5">
+      <div className="card space-y-4">
+        <div>
+          <div className="label">Bon nach dem Verkauf drucken</div>
+          <Segmented
+            label="Bon drucken"
+            value={s.printMode}
+            onChange={(v) => app.save({ printMode: v })}
+            options={[
+              { value: "immer", label: "Immer" },
+              { value: "fragen", label: "Nachfragen" },
+              { value: "nie", label: "Nie" },
+            ]}
+          />
+          <p className="mt-1 text-xs text-gray-500">Bei „Nie“ kann der Bon trotzdem jederzeit gedruckt werden.</p>
+        </div>
+        <div>
+          <div className="label">Anzahl Exemplare</div>
+          <Segmented
+            label="Kopien"
+            value={String(s.printCopies)}
+            onChange={(v) => app.save({ printCopies: v })}
+            options={[
+              { value: "1", label: "1" },
+              { value: "2", label: "2" },
+              { value: "3", label: "3" },
+            ]}
+          />
+        </div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <button type="button" className="card flex items-center gap-3 text-left transition hover:border-brand-500" onClick={() => onLayout("bonLayout")}>
+          <ScrollText size={20} className="text-brand-600" /> <span className="font-medium text-slate-900">Bon-Layout bearbeiten</span>
+        </button>
+        <button type="button" className="card flex items-center gap-3 text-left transition hover:border-brand-500" onClick={() => onLayout("zLayout")}>
+          <FileText size={20} className="text-brand-600" /> <span className="font-medium text-slate-900">Z-Bericht-Layout bearbeiten</span>
+        </button>
+      </div>
+      <div className="card text-sm text-gray-600">
+        <h2 className="h2 mb-2">Bondrucker einrichten</h2>
+        Gedruckt wird über den Windows-Druckdialog. Dort den 80-mm-Bondrucker wählen, Ränder „Keine“ und Skalierung 100 %. Tipp: Den Bondrucker in Windows als Standarddrucker festlegen.
+      </div>
+    </div>
+  );
+}
+
+function LayoutSection({ kind }: { kind: "bon" | "z" }) {
+  const app = useApp();
+  const save = useCallback((l: LayoutBlock[]) => app.save(kind === "bon" ? { receiptLayout: JSON.stringify(l) } : { zLayout: JSON.stringify(l) }), [app, kind]);
+  return <LayoutEditor key={kind} kind={kind} layout={kind === "bon" ? app.settings.receiptLayout : app.settings.zLayout} shop={app.settings.shop} onSave={save} />;
+}
+
+// ---------------------------------------------------------------- Darstellung
+
+function DarstellungSection() {
+  const app = useApp();
+  const s = app.settings;
+  return (
+    <div className="max-w-2xl space-y-5">
+      <div className="card space-y-5">
+        <div>
+          <div className="label">Farbschema</div>
+          <Segmented
+            label="Farbschema"
+            value={s.theme}
+            onChange={(v) => app.save({ theme: v })}
+            options={[
+              { value: "hell", label: "Hell", icon: Sun },
+              { value: "dunkel", label: "Dunkel", icon: Moon },
+              { value: "system", label: "Wie Windows", icon: Monitor },
+            ]}
+          />
+        </div>
+        <div>
+          <div className="label">Schriftgröße</div>
+          <Segmented
+            label="Schriftgröße"
+            value={s.uiScale}
+            onChange={(v) => app.save({ uiScale: v })}
+            options={[
+              { value: "normal", label: "Normal" },
+              { value: "gross", label: "Groß" },
+            ]}
+          />
+        </div>
+        <div>
+          <div className="label">Größe der Schnelltasten</div>
+          <Segmented
+            label="Schnelltasten-Größe"
+            value={s.hotkeySize}
+            onChange={(v) => app.save({ hotkeySize: v })}
+            options={[
+              { value: "klein", label: "Klein" },
+              { value: "normal", label: "Normal" },
+              { value: "gross", label: "Groß" },
+            ]}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Daten & Sicherung
+
+function DatenSection() {
+  const app = useApp();
+  const toast = useToast();
+  const [stats, setStats] = useState<Awaited<ReturnType<typeof dbStats>> | null>(null);
+  const [withZ, setWithZ] = useState(false);
+  useEffect(() => {
+    dbStats().then(setStats);
+  }, [app.dataVersion]);
+  const csv = async (name: string, data: Promise<string>) => {
+    if (await saveTextFile(datedName(name, "csv"), await data, { name: "CSV-Datei", ext: "csv" })) toast("ok", "Export gespeichert.");
+  };
+  return (
+    <div className="max-w-3xl space-y-5">
+      {stats && (
+        <div className="card grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
+          {[
+            ["Artikel", stats.articles],
+            ["Bons", stats.sales],
+            ["davon offen", stats.open],
+            ["Z-Berichte", stats.z],
+            ["Benutzer", stats.users],
+            ["Geparkte Bons", stats.parked],
+          ].map(([l, n]) => (
+            <div key={l as string}>
+              <div className="text-xs text-gray-500">{l}</div>
+              <div className="text-xl font-semibold text-slate-900 tabular-nums">{n}</div>
+            </div>
+          ))}
+          <div className="col-span-full text-xs text-gray-500">Speicherort: {app.storage}</div>
+        </div>
+      )}
+
+      <div className="card space-y-3">
+        <h2 className="h2">Datensicherung</h2>
+        <p className="text-sm text-gray-600">Sichert alle Verkäufe, Z-Berichte, Kassenbuch, Benutzer, Schnelltasten und Einstellungen in einer Datei. Regelmäßig auf einem USB-Stick oder in der Cloud ablegen.</p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={async () => {
+              if (await saveTextFile(datedName("kasse-sicherung", "json"), await createBackup(__APP_VERSION__), { name: "Datensicherung", ext: "json" })) toast("ok", "Datensicherung gespeichert.");
+            }}
+          >
+            <Save size={16} /> Sicherung erstellen
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={async () => {
+              const text = await openTextFile({ name: "Datensicherung", ext: "json" });
+              if (!text) return;
+              if (!confirm("Datensicherung einspielen? ALLE aktuellen Daten der Kasse werden dadurch ersetzt.")) return;
+              try {
+                await restoreBackup(text);
+                toast("ok", "Datensicherung eingespielt. Bitte neu anmelden.");
+                await app.reload();
+                app.bump();
+                app.lock();
+              } catch (e) {
+                toast("err", e instanceof Error ? e.message : String(e));
+              }
+            }}
+          >
+            <Upload size={16} /> Sicherung einspielen
+          </button>
+        </div>
+      </div>
+
+      <div className="card space-y-3">
+        <h2 className="h2">Export (CSV für Excel)</h2>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn" onClick={() => app.navigate("bons")}>
+            Bons & Positionen (in der Bonhistorie)
+          </button>
+          <button type="button" className="btn" onClick={() => csv("kasse-z-berichte", exportZCsv())}>
+            Z-Berichte
+          </button>
+          <button type="button" className="btn" onClick={() => csv("kasse-artikel", exportArticlesCsv())}>
+            Artikel
+          </button>
+        </div>
+      </div>
+
+      <div className="card space-y-3 border-red-200 dark:border-red-900">
+        <h2 className="h2 text-red-700 dark:text-red-400">Testdaten löschen</h2>
+        <p className="text-sm text-gray-600">Löscht alle Bons. Danach beginnen die Bon-Nummern wieder bei 1. Vorher eine Datensicherung erstellen! Für echte Verkäufe nicht zulässig – dort wird storniert.</p>
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <input type="checkbox" checked={withZ} onChange={(e) => setWithZ(e.target.checked)} /> auch alle Z-Berichte und Kassenbuchungen löschen (Z-Nummern beginnen wieder bei 1)
+        </label>
+        <button
+          type="button"
+          className="btn btn-danger"
+          onClick={async () => {
+            if (!confirm("Wirklich ALLE Verkäufe löschen? Das kann nicht rückgängig gemacht werden.")) return;
+            await deleteAllSales(withZ);
+            app.bump();
+            toast("ok", "Alle Verkäufe gelöscht.");
+          }}
+        >
+          <Trash2 size={16} /> Alle Verkäufe löschen
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Tastenkürzel & Über
+
+function TastenSection() {
+  const keys: [string, string][] = [
+    ["Enter", "EAN suchen / Verkauf abschließen"],
+    ["Zahl + * oder „Menge“", "Menge für den nächsten Artikel (bzw. angetippte Zeile)"],
+    ["+ / −", "Menge der markierten bzw. letzten Position ändern"],
+    ["Entf", "Markierte Position entfernen"],
+    ["Esc", "Eingabe löschen / zurück zum Warenkorb"],
+    ["F2", "Artikelsuche"],
+    ["F3", "Freier Artikel"],
+    ["F4", "Bon parken"],
+    ["F5", "Bar bezahlen"],
+    ["F6", "Mit Karte bezahlen"],
+    ["F7", "Leergut"],
+    ["F8", "Rabatt auf Position"],
+    ["F9", "Rabatt auf den ganzen Bon"],
+    ["F12", "Kasse sperren"],
+  ];
+  return (
+    <div className="card max-w-2xl overflow-hidden p-0 sm:p-0">
+      <table className="table">
+        <tbody>
+          {keys.map(([k, t]) => (
+            <tr key={k}>
+              <td className="w-56">
+                <kbd className="rounded-md border border-gray-300 bg-gray-50 px-2 py-0.5 font-mono text-xs text-slate-800 shadow-xs">{k}</kbd>
+              </td>
+              <td>{t}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function InfoSection() {
+  const app = useApp();
+  return (
+    <div className="max-w-2xl space-y-4">
+      <div className="card flex items-center gap-4">
+        <div className="rounded-xl bg-[#fff] p-3 ring-1 ring-gray-200">
+          <img src="/logo.png" alt="Singh's Mart" className="h-10 w-auto" />
+        </div>
+        <div>
+          <div className="font-semibold text-slate-900">Kassensystem Singh&apos;s Mart</div>
+          <div className="text-sm text-gray-500">Version {__APP_VERSION__}</div>
+        </div>
+      </div>
+      <div className="alert-warn">
+        <strong>Noch ohne TSE:</strong> Eine zertifizierte technische Sicherheitseinrichtung (TSE) ist noch nicht angebunden. Bis dahin sind die Bons keine gültigen Kassenbelege und das Programm
+        darf nicht für echte Verkäufe genutzt werden.
+      </div>
+      <div className="card text-sm text-gray-600">
+        <div>Speicherort der Daten: {app.storage}</div>
+        <div>Artikel lokal: {app.articleCount}</div>
       </div>
     </div>
   );
