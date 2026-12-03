@@ -1,6 +1,6 @@
 import { ArrowDownCircle, ArrowUpCircle, BookOpenText, Calculator, Coins, PiggyBank, Trash2, Wallet } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { fmtCents, parseEuro } from "@shared/kasse";
+import { centsInputText, fmtCents, parseEuro } from "@shared/kasse";
 import { fmtDateTimeDe } from "@shared/kassedruck";
 import { useApp } from "../lib/app";
 import { CASH_KIND_LABEL, addCashMovement, deleteCashMovement, listCashMovements, openCash, type CashKind, type CashMovement } from "../lib/store";
@@ -179,7 +179,7 @@ function BookingDialog({ kind, onSave, onClose }: { kind: CashKind; onSave: (amo
     >
       <div className="space-y-4">
         <Field label="Betrag (€)" htmlFor="cash-amount">
-          <input id="cash-amount" autoFocus className="input py-3 text-right text-2xl tabular-nums" inputMode="decimal" value={text} onChange={(e) => setText(e.target.value.replace(/[^0-9,.]/g, ""))} onKeyDown={(e) => e.key === "Enter" && save()} placeholder="0,00" />
+          <input id="cash-amount" autoFocus className="input py-3 text-right text-2xl tabular-nums" inputMode="decimal" value={text} onChange={(e) => setText(centsInputText(e.target.value))} onKeyDown={(e) => e.key === "Enter" && save()} placeholder="0,00" />
         </Field>
         <Field label="Grund" htmlFor="cash-note">
           <input id="cash-note" className="input" maxLength={80} value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} />

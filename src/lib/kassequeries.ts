@@ -32,6 +32,15 @@ export async function listSellableArticles(): Promise<KasseArticle[]> {
   return rows.map(kasseArticleFrom).filter((a): a is KasseArticle => a !== null);
 }
 
+/** Artikel-ID → Foto-Adresse (nur aktive Artikel mit Foto) */
+export async function articleImageUrls(): Promise<Map<number, string>> {
+  const rows = await db
+    .select({ id: articles.id, imageUrl: articles.imageUrl })
+    .from(articles)
+    .where(and(sellable, isNotNull(articles.imageUrl)));
+  return new Map(rows.filter((r) => r.imageUrl).map((r) => [r.id, r.imageUrl!]));
+}
+
 export async function kasseArticlesByIds(ids: number[]): Promise<KasseArticle[]> {
   if (!ids.length) return [];
   const rows = await db

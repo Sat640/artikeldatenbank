@@ -4,7 +4,7 @@ import { KIND_LABEL, PAYMENT_LABEL, berlinToday, fmtCents, lineTotal, saleTotals
 import { fmtDateTimeDe } from "@shared/kassedruck";
 import { useApp } from "../lib/app";
 import { datedName, saveTextFile } from "../lib/files";
-import { printReceipt, receiptDoc } from "../lib/print";
+import { drawerFor, openDrawer, printReceipt, receiptDoc } from "../lib/print";
 import { createRefund, deleteSale, exportSalesCsv, getReceipt, listCashierNames, listSales, refundable, type RefundLine, type SaleFilter, type SaleListRow } from "../lib/store";
 import { EmptyState, Modal, PageHeader, Segmented, useToast } from "../ui/ui";
 import BonPreview from "./BonPreview";
@@ -256,7 +256,10 @@ export default function BonsView({ openId }: { openId: number | null }) {
             app.bump();
             toast("ok", `${refund === "storno" ? "Storno" : "Retoure"} gebucht: Bon-Nr. ${r.no}`);
             setDetail(await getReceipt(r.no));
-            if (app.settings.printMode !== "nie") printReceipt(r, app.settings);
+            // Auszahlung: Schublade öffnen (Einstellung „Kassenschublade“)
+            const drawer = drawerFor(r, app.settings) && saleTotals(r.lines).total !== 0;
+            if (app.settings.printMode !== "nie") void printReceipt(r, app.settings, app.settings.printCopies, drawer);
+            else if (drawer) void openDrawer(app.settings, app.settings.printTarget !== "bondrucker");
           }}
         />
       )}

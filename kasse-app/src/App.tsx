@@ -15,6 +15,7 @@ import { can as canDo, getSetting, getSettings, saveSettings, type SettingKey, t
 import { articleCount } from "./lib/store";
 import { SYNC_INTERVAL_MS, syncArticles } from "./lib/sync";
 import { ensureUsers, listUsers, type User } from "./lib/users";
+import { setPrintErrorHandler } from "./lib/print";
 import { toggleFullscreen } from "./lib/window";
 import LoginView from "./ui/LoginView";
 import Shell from "./ui/Shell";
@@ -56,6 +57,9 @@ function Root() {
   }, []);
 
   const bump = useCallback(() => setDataVersion((v) => v + 1), []);
+
+  // Druckfehler (Bondrucker nicht erreichbar …) als Meldung anzeigen
+  useEffect(() => setPrintErrorHandler((m) => toast("err", m)), [toast]);
 
   const sync = useCallback(async () => {
     if (syncingRef.current) return;

@@ -1,6 +1,6 @@
 import { Archive, BadgePercent, Banknote, Euro, PackagePlus, Recycle, ScanLine, Tag, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { discountAmount, finalizeLines, fmtCents, lineTotal, parseEuro, type DiscountRule } from "@shared/kasse";
+import { centsInputText, discountAmount, finalizeLines, fmtCents, lineTotal, parseEuro, type DiscountRule } from "@shared/kasse";
 import { fmtDateTimeDe } from "@shared/kassedruck";
 import { listParked, type Parked } from "../lib/store";
 import { Field, Modal, Segmented } from "../ui/ui";
@@ -96,7 +96,7 @@ export function DiscountDialog({
             className="input py-3 text-right text-2xl tabular-nums"
             inputMode="decimal"
             value={text}
-            onChange={(e) => setText(e.target.value.replace(/[^0-9,.]/g, ""))}
+            onChange={(e) => setText(kind === "prozent" ? e.target.value.replace(/[^0-9,.]/g, "") : centsInputText(e.target.value))}
             onKeyDown={(e) => e.key === "Enter" && apply()}
             placeholder={kind === "prozent" ? "10" : "0,50"}
           />
@@ -164,7 +164,8 @@ export function PriceDialog({ name, price, onApply, onClose }: { name: string; p
           inputMode="decimal"
           aria-label="Neuer Preis"
           value={text}
-          onChange={(e) => setText(e.target.value.replace(/[^0-9,.]/g, ""))}
+          onFocus={(e) => e.target.select()}
+          onChange={(e) => setText(centsInputText(e.target.value))}
           onKeyDown={(e) => e.key === "Enter" && cents !== null && onApply(cents)}
         />
       </div>
@@ -213,7 +214,7 @@ export function FreeItemDialog({
       <div className="space-y-4">
         <div className="grid grid-cols-[1fr_96px] gap-3">
           <Field label="Preis (€)" htmlFor="free-price">
-            <input id="free-price" ref={ref} className="input py-2.5 text-right text-xl tabular-nums" inputMode="decimal" value={text} onChange={(e) => setText(e.target.value.replace(/[^0-9,.]/g, ""))} onKeyDown={(e) => e.key === "Enter" && add()} placeholder="0,00" />
+            <input id="free-price" ref={ref} className="input py-2.5 text-right text-xl tabular-nums" inputMode="decimal" value={text} onFocus={(e) => e.target.select()} onChange={(e) => setText(centsInputText(e.target.value))} onKeyDown={(e) => e.key === "Enter" && add()} placeholder="0,00" />
           </Field>
           <Field label="Menge" htmlFor="free-qty">
             <input id="free-qty" className="input py-2.5 text-right text-xl tabular-nums" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))} onKeyDown={(e) => e.key === "Enter" && add()} />
@@ -276,7 +277,7 @@ export function LeergutDialog({ defaultVat, onAdd, onClose }: { defaultVat: numb
             <input id="lg-qty" ref={ref} className="input py-2.5 text-right text-xl tabular-nums" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))} onKeyDown={(e) => e.key === "Enter" && add()} />
           </Field>
           <Field label="Pfand je Stück (€)" htmlFor="lg-per">
-            <input id="lg-per" className="input py-2.5 text-right text-xl tabular-nums" inputMode="decimal" value={per} onChange={(e) => setPer(e.target.value.replace(/[^0-9,.]/g, ""))} onKeyDown={(e) => e.key === "Enter" && add()} />
+            <input id="lg-per" className="input py-2.5 text-right text-xl tabular-nums" inputMode="decimal" value={per} onFocus={(e) => e.target.select()} onChange={(e) => setPer(centsInputText(e.target.value))} onKeyDown={(e) => e.key === "Enter" && add()} />
           </Field>
         </div>
         <div>

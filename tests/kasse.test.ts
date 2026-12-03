@@ -485,3 +485,94 @@ test("Firmendaten stehen oben auf dem Bon, in fester Reihenfolge", () => {
     ["laden", "firma", "steuer"],
   );
 });
+
+test("Betragseingabe in Cent: 1010 → 10,10", async () => {
+  const { centsInputText, amountFromInput } = await import("../src/lib/kasse");
+  assert.equal(centsInputText("1010"), "10,10");
+  assert.equal(centsInputText("5"), "0,05");
+  assert.equal(centsInputText("0,05" + "1"), "0,51");
+  assert.equal(centsInputText("10,1"), "1,01"); // Rücktaste
+  assert.equal(centsInputText("10,10" + "00"), "1.010,00".replace(".", ""));
+  assert.equal(centsInputText(""), "");
+  assert.equal(centsInputText("0"), "");
+  assert.equal(centsInputText("123456789"), "12345,67");
+  assert.equal(parseEuro(centsInputText("1010")), 1010);
+  assert.equal(amountFromInput("1010"), 1010);
+  assert.equal(amountFromInput("10,5"), 1050);
+  assert.equal(amountFromInput(""), null);
+  assert.equal(amountFromInput("12345678"), null);
+});
+
+test("Signierte Bild-Adressen für die Kasse", async () => {
+  const { imageSig, imageSigValid, kasseImageUrl } = await import("../src/lib/apikey");
+  const key = "x".repeat(32);
+  const url = kasseImageUrl("/api/images/42", key)!;
+  assert.match(url, /^\/api\/kasse\/bild\/42\?sig=[0-9a-f]{32}$/);
+  const sig = new URL(url, "http://h").searchParams.get("sig");
+  assert.equal(imageSigValid(42, sig, key), true);
+  assert.equal(imageSigValid(43, sig, key), false);
+  assert.equal(imageSigValid(42, sig, "y".repeat(32)), false);
+  assert.equal(imageSigValid(42, null, key), false);
+  assert.equal(imageSig(42, key), sig);
+  assert.equal(kasseImageUrl("https://example.org/a.jpg", key), "https://example.org/a.jpg");
+  assert.equal(kasseImageUrl("http://example.org/a.jpg", key), null);
+  assert.equal(kasseImageUrl(null, key), null);
+});
+
+test("Bon als Text für den Bondrucker", async () => {
+  const { receiptText, zReportText, wrapText, textRow } = await import("../src/lib/kassedruck");
+  assert.deepEqual(wrapText("Vielen Dank für Ihren Einkauf", 12), ["Vielen Dank", "für Ihren", "Einkauf"]);
+  assert.deepEqual(wrapText("ABCDEFGHIJ", 4), ["ABCD", "EFGH", "IJ"]);
+  const row = textRow("Cola", "2,58 € A", 20);
+  assert.equal(row.length, 1);
+  assert.equal(row[0].text.length, 20);
+  assert.ok(row[0].text.startsWith("Cola") && row[0].text.endsWith("2,58 € A"));
+  const long = textRow("Ein sehr langer Artikelname mit vielen Wörtern", "12,99 € A", 24);
+  assert.ok(long.length > 1 && long.every((l) => l.text.length <= 24));
+  assert.ok(long.at(-1)!.text.endsWith("12,99 € A"));
+
+  const r = {
+    no: 7,
+    createdAt: "2026-12-03T10:00:00.000Z",
+    cashier: "Anna",
+    payment: "bar" as const,
+    given: 1000,
+    change: 1000 - 2 * 154 - 399,
+    zReportNo: null,
+    lines: [line(cola, 2), line(reis, 1)],
+  };
+  const shop = { name: "Singh's Mart", street: "Hauptstr. 1", city: "12345 Berlin", phone: "030 123", taxNo: "12/345/67890" };
+  const lines = receiptText(r, shop, DEFAULT_LAYOUTS.bon, 42);
+  const text = lines.map((l) => l.text);
+  assert.equal(lines[0].text, "Singh's Mart");
+  assert.equal(lines[0].big, true);
+  assert.equal(lines[0].align, "c");
+  assert.deepEqual(text.slice(1, 4), ["Hauptstr. 1", "12345 Berlin", "Tel. 030 123"]);
+  assert.ok(text.includes("St.-Nr. 12/345/67890"));
+  assert.ok(lines.every((l) => l.text.length <= (l.big ? 21 : 42)), "keine Zeile zu breit");
+  assert.ok(text.some((t) => t.startsWith("Cola 0,5 l") && t.endsWith("2,58 € A")));
+  assert.ok(text.some((t) => t.startsWith("Rückgeld") && t.endsWith("2,93 €")));
+  assert.ok(text.some((t) => /^MwSt\s+Netto\s+Steuer\s+Brutto$/.test(t)));
+  assert.ok(text.includes("Vielen Dank für Ihren Einkauf!"));
+
+  const z = buildZSummary([{ id: 1, createdAt: r.createdAt, cashier: "Anna", payment: "bar", lines: r.lines }], {
+    zNo: 3, createdAt: r.createdAt, createdBy: "Anna", periodFrom: null, periodTo: r.createdAt,
+  });
+  const zt = zReportText(z, shop, DEFAULT_LAYOUTS.z, 32).map((l) => l.text);
+  assert.ok(zt.includes("Z-Bericht Nr. 3"));
+  assert.ok(zt.every((t) => t.length <= 32));
+});
+
+test("ESC/POS: Umlaute, Euro, Schublade und Schnitt", async () => {
+  const { encodeText, escposDocument, DRAWER_KICK } = await import("../src/lib/escpos");
+  assert.deepEqual(encodeText("Äöüß €"), [0x8e, 0x94, 0x81, 0xe1, 0x20, 0xd5]);
+  assert.deepEqual(encodeText("1 €", "pc437"), [0x31, 0x20, 0x45, 0x55, 0x52]);
+  assert.deepEqual(encodeText("a–b"), [0x61, 0x2d, 0x62]);
+  const doc = Array.from(escposDocument([{ text: "Hallo", align: "c", bold: true, big: true }], { cut: true, drawer: true }));
+  assert.deepEqual(doc.slice(0, 5), [0x1b, 0x40, 0x1b, 0x74, 19]);
+  assert.deepEqual(doc.slice(5, 5 + DRAWER_KICK.length), DRAWER_KICK);
+  assert.deepEqual(doc.slice(-4), [0x1d, 0x56, 0x42, 0x00]);
+  const plain = Array.from(escposDocument([{ text: "x" }]));
+  assert.ok(!plain.includes(0x70) || plain.indexOf(0x70) === -1);
+  assert.notDeepEqual(plain.slice(-4), [0x1d, 0x56, 0x42, 0x00]);
+});

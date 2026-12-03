@@ -46,6 +46,26 @@ export function parseEuro(input: string): number | null {
   return toCents(s);
 }
 
+/**
+ * Betragseingabe wie an der Kasse: Ziffern laufen von rechts in die Cent-Stellen.
+ * "1010" → "10,10", "5" → "0,05". Komma und Punkt werden ignoriert, höchstens 99.999,99.
+ * Wird bei jeder Änderung eines Betragsfeldes aufgerufen (Ergebnis mit parseEuro auslesbar).
+ */
+export function centsInputText(raw: string): string {
+  const d = raw.replace(/\D/g, "").replace(/^0+/, "").slice(0, 7);
+  if (!d) return "";
+  const p = d.padStart(3, "0");
+  return `${p.slice(0, -2)},${p.slice(-2)}`;
+}
+
+/** Eingabe aus dem Kassenfeld als Betrag: mit Komma wie geschrieben, nur Ziffern als Cent ("1010" → 1010) */
+export function amountFromInput(input: string): number | null {
+  const s = input.replace(/\s+/g, "");
+  if (!s) return null;
+  if (s.includes(",")) return parseEuro(s);
+  return /^\d{1,7}$/.test(s) ? Number(s) : null;
+}
+
 /** 199 → "1,99 €" */
 export function fmtCents(c: number | null | undefined): string {
   if (c === null || c === undefined || !Number.isFinite(c)) return "–";
@@ -84,6 +104,7 @@ export type KasseArticle = {
   price: number; // Cent
   deposit: number; // Cent
   vatRate: number;
+  image?: string | null; // Foto (nur Windows-Kasse, für die Suche)
 };
 
 /** Baut aus Datenbankwerten (numeric als String) einen Kassenartikel; ohne gültigen Preis → null. */

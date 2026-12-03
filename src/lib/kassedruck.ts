@@ -477,3 +477,224 @@ export function printHtml(doc: string) {
   frame.srcdoc = doc;
   document.body.appendChild(frame);
 }
+
+// ---------------------------------------------------------------- Textfassung für Bondrucker (ESC/POS)
+
+/** Eine gedruckte Zeile auf dem Bondrucker (Text ohne Formatierung, Stil über Druckerbefehle) */
+export type TextLine = { text: string; align?: "l" | "c" | "r"; bold?: boolean; big?: boolean };
+
+/** Zeilenumbruch an Wortgrenzen, zu lange Wörter werden hart getrennt */
+export function wrapText(text: string, width: number): string[] {
+  const w = Math.max(1, width);
+  const out: string[] = [];
+  for (const para of text.replace(/\r/g, "").split("\n")) {
+    let cur = "";
+    for (const word of para.split(/\s+/).filter(Boolean)) {
+      let wd = word;
+      while (wd.length > w) {
+        if (cur) {
+          out.push(cur);
+          cur = "";
+        }
+        out.push(wd.slice(0, w));
+        wd = wd.slice(w);
+      }
+      if (!cur) cur = wd;
+      else if (cur.length + 1 + wd.length <= w) cur += " " + wd;
+      else {
+        out.push(cur);
+        cur = wd;
+      }
+    }
+    out.push(cur);
+  }
+  return out;
+}
+
+/** Links Text, rechts Betrag; zu langer Text wird umbrochen, der Betrag steht in der letzten Zeile */
+export function textRow(left: string, right: string, width: number, style: Omit<TextLine, "text" | "align"> = {}): TextLine[] {
+  const w = style.big ? Math.floor(width / 2) : width;
+  // Einrückung (z. B. Pfand- und Rabattzeilen) bleibt erhalten
+  const indent = /^ */.exec(left)![0].slice(0, 4);
+  const wrap = (n: number) => wrapText(left.trimStart(), n - indent.length).map((t) => indent + t);
+  if (!right) return wrap(w).map((t) => ({ text: t, ...style }));
+  const room = w - right.length - 1;
+  const parts = room > 4 + indent.length ? wrap(room) : [...wrap(w), ""];
+  const last = parts.pop() ?? "";
+  return [
+    ...parts.map((t) => ({ text: t, ...style })),
+    { text: last + " ".repeat(Math.max(1, w - last.length - right.length)) + right, ...style },
+  ];
+}
+
+const ALIGN_CODE = { links: "l", mitte: "c", rechts: "r" } as const;
+
+function textStyled(blk: LayoutBlock, text: string, width: number, defaults: { align?: BlockAlign; size?: BlockSize; bold?: boolean } = {}): TextLine[] {
+  const align = ALIGN_CODE[blk.align ?? defaults.align ?? "links"];
+  const big = (blk.size ?? defaults.size ?? "normal") === "gross";
+  const bold = blk.bold ?? defaults.bold ?? false;
+  return wrapText(text, big ? Math.floor(width / 2) : width).map((t) => ({ text: t, align, big, bold }));
+}
+
+const center = (lines: string[]): TextLine[] => lines.map((t) => ({ text: t, align: "c" }));
+const plainAmount = (c: number) => fmtCents(c).replace(" €", "");
+
+function vatText(vat: { rate: number; net: number; vat: number; gross: number }[], width: number): TextLine[] {
+  if (!vat.length) return [];
+  const first = Math.max(7, width - 3 * Math.floor((width - 7) / 3));
+  const col = Math.floor((width - first) / 3);
+  const line = (a: string, b: string, c: string, d: string) => a.padEnd(first).slice(0, first) + b.padStart(col) + c.padStart(col) + d.padStart(col);
+  return [
+    { text: line("MwSt", "Netto", "Steuer", "Brutto"), bold: true },
+    ...vat.map((v) => ({ text: line(`${vatLetter(v.rate)} ${v.rate}%`, plainAmount(v.net), plainAmount(v.vat), plainAmount(v.gross)) })),
+  ];
+}
+
+function commonText(blk: LayoutBlock, shop: ShopInfo, width: number): TextLine[] | null {
+  switch (blk.type) {
+    case "testHinweis":
+      return [{ text: TEST_NOTICE, align: "c", bold: true }, ...center(wrapText("Nur für interne Tests – ohne TSE, nicht für echte Verkäufe", width))];
+    case "laden":
+      return textStyled(blk, shop.name, width, { align: "mitte", size: "gross", bold: true });
+    case "firma": {
+      const lines = [shop.street, shop.city, shop.phone ? `Tel. ${shop.phone}` : "", shop.email].filter((x): x is string => !!x && !!x.trim());
+      return lines.length ? textStyled(blk, lines.join("\n"), width, { align: "mitte" }) : [];
+    }
+    case "steuer":
+      return center([shop.taxNo ? `St.-Nr. ${shop.taxNo}` : "", shop.vatId ? `USt-IdNr. ${shop.vatId}` : ""].filter(Boolean));
+    case "text":
+      return blk.text?.trim() ? textStyled(blk, blk.text, width) : [];
+    case "linie":
+      return [{ text: "-".repeat(width) }];
+    case "linieFett":
+      return [{ text: "=".repeat(width) }];
+    case "leer":
+      return [{ text: "" }];
+    case "fussHinweis":
+      return [{ text: TEST_NOTICE, align: "c", bold: true }, ...center(wrapText("Kein Kassenbeleg im Sinne der KassenSichV", width))];
+    default:
+      return null;
+  }
+}
+
+const headingText = (blk: LayoutBlock, def: BlockDef) => blk.text?.trim() || def.defaultText || "";
+
+/** Bon als Textzeilen für den Bondrucker – gleiche Bausteine wie receiptHtml */
+export function receiptText(r: Receipt, shop: string | ShopInfo, layout: LayoutBlock[] = DEFAULT_LAYOUTS.bon, width = 42): TextLine[] {
+  const info = toShop(shop);
+  const t = saleTotals(r.lines);
+  const defs = BLOCK_DEFS.bon;
+  const kind = r.kind ?? "verkauf";
+  const card = r.payment === "karte" ? t.total : r.payment === "gemischt" ? (r.cardAmount ?? 0) : 0;
+  return sanitizeLayout(layout, "bon").flatMap((blk): TextLine[] => {
+    const c = commonText(blk, info, width);
+    if (c !== null) return c;
+    switch (blk.type) {
+      case "bonKopf":
+        return [
+          ...(kind !== "verkauf" ? center(wrapText(`${KIND_LABEL[kind].toUpperCase()}${r.refNo ? ` zu Bon-Nr. ${r.refNo}` : ""}`, width)).map((x) => ({ ...x, bold: true })) : []),
+          ...textRow(`Bon-Nr. ${r.no}`, fmtDateTimeDe(r.createdAt), width),
+          ...(r.cancelledBy ? [{ text: `Storniert durch Bon-Nr. ${r.cancelledBy}`, align: "c" as const, bold: true }] : []),
+        ];
+      case "kassierer":
+        return textRow(`Kassierer: ${r.cashier}`, "", width);
+      case "positionen":
+        if (!r.lines.length) return [{ text: "Keine Positionen" }];
+        return r.lines.flatMap((l) => {
+          const L = vatLetter(l.vatRate);
+          const isLeergut = l.unitPrice === 0 && l.deposit < 0;
+          const out = textRow(l.name, `${fmtCents(l.quantity * (isLeergut ? l.deposit : l.unitPrice))} ${L}`, width);
+          if (l.quantity !== 1) out.push({ text: `  ${l.quantity} x ${fmtCents(isLeergut ? l.deposit : l.unitPrice)}` });
+          if (!isLeergut && l.deposit !== 0) out.push(...textRow(`  Pfand ${l.quantity} x ${fmtCents(l.deposit)}`, `${fmtCents(l.quantity * l.deposit)} ${L}`, width));
+          if (l.discount) out.push(...textRow(`  ${discountText(l)}`, `${fmtCents(-l.discount)} ${L}`, width));
+          return out;
+        });
+      case "summe":
+        return [
+          ...textRow(headingText(blk, defs.summe), fmtCents(t.total), width, { big: true, bold: true }),
+          ...textRow(`${t.itemCount} Artikel`, t.deposit !== 0 ? `davon Pfand ${fmtCents(t.deposit)}` : "", width),
+          ...(t.discount ? textRow("Ersparnis", fmtCents(t.discount), width) : []),
+        ];
+      case "zahlung":
+        if (t.total < 0) return textRow(r.payment === "karte" ? "Erstattung auf Karte" : "Auszahlung bar", fmtCents(-t.total), width, { bold: true });
+        return [
+          ...textRow("Zahlart", PAYMENT_LABEL[r.payment], width),
+          ...(card ? textRow("Karte", fmtCents(card), width) : []),
+          ...(r.payment !== "karte" ? [...textRow("Bar gegeben", fmtCents(r.given), width), ...textRow("Rückgeld", fmtCents(r.change), width, { bold: true })] : []),
+        ];
+      case "mwst":
+        return vatText(t.vat, width);
+      case "zHinweis":
+        return r.zReportNo ? center(wrapText(`Abgeschlossen in Z-Bericht Nr. ${r.zReportNo}`, width)) : [];
+      default:
+        return [];
+    }
+  });
+}
+
+/** Z-Bericht (bzw. X-Vorschau) als Textzeilen für den Bondrucker */
+export function zReportText(z: ZSummary, shop: string | ShopInfo, layout: LayoutBlock[] = DEFAULT_LAYOUTS.z, width = 42): TextLine[] {
+  const info = toShop(shop);
+  const defs = BLOCK_DEFS.z;
+  const head = (blk: LayoutBlock, def: BlockDef): TextLine => ({ text: headingText(blk, def), bold: true });
+  return sanitizeLayout(layout, "z").flatMap((blk): TextLine[] => {
+    const c = commonText(blk, info, width);
+    if (c !== null) return c;
+    switch (blk.type) {
+      case "titel":
+        return [{ text: z.zNo === null ? "X-Bericht (Vorschau)" : `Z-Bericht Nr. ${z.zNo}`, align: "c", bold: true }];
+      case "zeitraum":
+        return [
+          ...textRow("Von", z.periodFrom ? fmtDateTimeDe(z.periodFrom) : "Anfang", width),
+          ...textRow("Bis", fmtDateTimeDe(z.periodTo), width),
+          ...(z.zNo !== null ? textRow("Erstellt", fmtDateTimeDe(z.createdAt), width) : []),
+          ...(z.createdBy ? textRow("Erstellt von", z.createdBy, width) : []),
+        ];
+      case "anzahl":
+        return [
+          ...textRow("Anzahl Bons", String(z.receiptCount), width),
+          ...textRow("Bon-Nr.", z.firstReceipt !== null ? `${z.firstReceipt} - ${z.lastReceipt}` : "-", width),
+          ...textRow("Anzahl Artikel", String(z.itemCount), width),
+        ];
+      case "umsatz":
+        return [...textRow(headingText(blk, defs.umsatz), fmtCents(z.totalGross), width, { big: true, bold: true }), ...textRow("davon Pfand", fmtCents(z.depositTotal), width)];
+      case "mwst":
+        return vatText(z.vat, width);
+      case "zahlarten":
+        return [
+          head(blk, defs.zahlarten),
+          ...textRow(`Bar (${z.payments.bar.count})`, fmtCents(z.payments.bar.amount), width),
+          ...textRow(`Karte (${z.payments.karte.count})`, fmtCents(z.payments.karte.amount), width),
+        ];
+      case "kassierer":
+        return [head(blk, defs.kassierer), ...(z.cashiers.length ? z.cashiers.flatMap((c) => textRow(`${c.name} (${c.count})`, fmtCents(c.amount), width)) : [{ text: "-" }])];
+      case "topArtikel":
+        return [
+          head(blk, defs.topArtikel),
+          ...(z.topArticles.length ? z.topArticles.flatMap((a, i) => textRow(`${i + 1}. ${a.name}`, `${a.quantity} St. ${fmtCents(a.amount)}`, width)) : [{ text: "-" }]),
+        ];
+      case "stornos":
+        if (!z.refunds && z.discountTotal === undefined) return [];
+        return [
+          head(blk, defs.stornos),
+          ...textRow(`Stornos/Retouren (${z.refunds?.count ?? 0})`, fmtCents(z.refunds?.amount ?? 0), width),
+          ...textRow("Rabatte gesamt", fmtCents(z.discountTotal ?? 0), width),
+        ];
+      case "kassenbestand": {
+        const k = z.cash;
+        if (!k) return [];
+        return [
+          head(blk, defs.kassenbestand),
+          ...textRow("Anfangsbestand", fmtCents(k.opening), width),
+          ...textRow("Bar-Umsatz", fmtCents(k.cashSales), width),
+          ...textRow("Einlagen", fmtCents(k.deposits), width),
+          ...textRow("Entnahmen", fmtCents(-k.withdrawals), width),
+          ...textRow("Soll-Bestand", fmtCents(k.expected), width, { bold: true }),
+          ...(k.counted !== null ? [...textRow("Gezählt", fmtCents(k.counted), width), ...textRow("Differenz", fmtCents(k.difference), width, { bold: true })] : []),
+        ];
+      }
+      default:
+        return [];
+    }
+  });
+}

@@ -11,12 +11,17 @@ use serde_json::{Map, Value};
 use std::sync::Mutex;
 use tauri::Manager;
 
+mod printer;
+
 /// Datenbankschema; dieselbe Datei nutzt auch die Browser-Vorschau (sql.js).
 const SCHEMA: &str = include_str!("../schema.sql");
 
 /// Migrationen in fester Reihenfolge; Nr. i läuft, wenn PRAGMA user_version < i + 1.
 /// Dieselben Dateien nutzt die Browser-Vorschau (src/lib/db.ts).
-const MIGRATIONS: &[&str] = &[include_str!("../migrations/0001_kassensystem.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../migrations/0001_kassensystem.sql"),
+    include_str!("../migrations/0002_artikelfotos.sql"),
+];
 
 struct Db(Mutex<Connection>);
 
@@ -157,7 +162,7 @@ pub fn run() {
             app.manage(Db(Mutex::new(conn)));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![db_select, db_batch, write_text_file, read_text_file])
+        .invoke_handler(tauri::generate_handler![db_select, db_batch, write_text_file, read_text_file, printer::list_printers, printer::print_raw])
         .run(tauri::generate_context!())
         .expect("Testkasse konnte nicht gestartet werden");
 }
@@ -254,7 +259,9 @@ mod tests {
         let n = select_rows(&conn, "SELECT count(*) AS n FROM sale_items", &[]).unwrap();
         assert_eq!(n[0]["n"], json!(1));
         let v: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
-        assert_eq!(v, 1);
+        assert_eq!(v, MIGRATIONS.len() as i64);
+        // Artikel haben eine Foto-Spalte (0.8)
+        conn.execute_batch("INSERT INTO articles (id, name, price, vat_rate, image) VALUES (1, 'Cola', 129, 19, 'https://x/y.jpg')").unwrap();
         // gemischte Zahlung ist jetzt erlaubt
         conn.execute_batch("INSERT INTO sales (created_at, cashier, payment, total, card_amount) VALUES ('y', 'A', 'gemischt', 900, 400)").unwrap();
     }

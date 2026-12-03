@@ -1,6 +1,6 @@
 import { Calculator, Download, Eye, FileCheck2, FileChartColumn, Printer, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { fmtCents, parseEuro, parseZSummary, type ZSummary } from "@shared/kasse";
+import { centsInputText, fmtCents, parseEuro, parseZSummary, type ZSummary } from "@shared/kasse";
 import { fmtDateTimeDe } from "@shared/kassedruck";
 import { useApp } from "../lib/app";
 import { datedName, saveTextFile } from "../lib/files";
@@ -62,7 +62,7 @@ export function CountDialog({ expected, onDone, onClose, confirmLabel }: { expec
             ))}
           </div>
         ) : (
-          <input className="input py-3 text-right text-2xl tabular-nums" inputMode="decimal" autoFocus aria-label="Gezählter Betrag" value={text} onChange={(e) => setText(e.target.value.replace(/[^0-9,.]/g, ""))} placeholder="0,00" />
+          <input className="input py-3 text-right text-2xl tabular-nums" inputMode="decimal" autoFocus aria-label="Gezählter Betrag" value={text} onChange={(e) => setText(centsInputText(e.target.value))} placeholder="0,00" />
         )}
         <div className="grid grid-cols-3 gap-3 rounded-xl bg-gray-50 p-4">
           <div>
@@ -301,7 +301,7 @@ export function OpeningDialog({ onClose }: { onClose: () => void }) {
       }
     >
       <p className="mb-3 text-sm text-gray-600">Wie viel Wechselgeld bleibt in der Kasse?</p>
-      <input className="input py-3 text-right text-2xl tabular-nums" inputMode="decimal" autoFocus aria-label="Anfangsbestand" value={text} onChange={(e) => setText(e.target.value.replace(/[^0-9,.]/g, ""))} onKeyDown={(e) => e.key === "Enter" && save()} placeholder="0,00" />
+      <input className="input py-3 text-right text-2xl tabular-nums" inputMode="decimal" autoFocus aria-label="Anfangsbestand" value={text} onChange={(e) => setText(centsInputText(e.target.value))} onKeyDown={(e) => e.key === "Enter" && save()} placeholder="0,00" />
     </Modal>
   );
 }

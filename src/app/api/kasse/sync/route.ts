@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { bearerToken, keysMatch, MIN_KEY_LENGTH } from "@/lib/apikey";
-import { listSellableArticles } from "@/lib/kassequeries";
+import { bearerToken, kasseImageUrl, keysMatch, MIN_KEY_LENGTH } from "@/lib/apikey";
+import { articleImageUrls, listSellableArticles } from "@/lib/kassequeries";
 import { getSettings } from "@/lib/settings";
 
 /**
@@ -37,7 +37,7 @@ export async function GET(req: Request) {
     await new Promise((r) => setTimeout(r, 500));
     return json({ error: "Ungültiger Schlüssel." }, 401);
   }
-  const [articles, settings] = await Promise.all([listSellableArticles(), getSettings()]);
+  const [articles, settings, imageUrls] = await Promise.all([listSellableArticles(), getSettings(), articleImageUrls()]);
   return json({
     generatedAt: new Date().toISOString(),
     shopName: settings.shopName || null,
@@ -51,6 +51,8 @@ export async function GET(req: Request) {
       price: a.price / 100,
       deposit: a.deposit / 100,
       vatRate: a.vatRate,
+      // Foto für die Suche in der Kasse (eigene Bilder: relative, signierte Adresse)
+      image: kasseImageUrl(imageUrls.get(a.id), expected),
       active: true,
     })),
   });

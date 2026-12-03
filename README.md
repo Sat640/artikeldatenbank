@@ -110,7 +110,7 @@ Das Etikett wird in **ZPL** erzeugt (203 dpi, 640 × 272 Punkte) und kann auch a
 - **Verkäufe** (`/kasse/verkaeufe`): alle Bons mit Nr., Zeit, Kassierer, Summe, Zahlart und Z-Status. Bon ansehen/drucken, einzelnen Verkauf löschen. Administratoren können **alle Testverkäufe löschen** (optional mit allen Z-Berichten); Bon- und Z-Nummern beginnen danach wieder bei 1.
 - **Z-Bericht** (`/kasse/z-bericht`): X-Vorschau des offenen Zeitraums, dann „Z-Bericht erstellen“. Der Bericht schließt alle offenen Verkäufe ab und speichert eine Momentaufnahme: Zeitraum, Bon-Anzahl (erste/letzte Nr.), Artikelanzahl, Umsatz, je MwSt-Satz Netto/MwSt/Brutto, Pfand, Bar/Karte, Umsatz je Kassierer und Top-10-Artikel. Alte Z-Berichte lassen sich ansehen und drucken; löschen dürfen nur Administratoren (die Verkäufe werden dann wieder offen).
 
-**Bondrucker:** Im Druckdialog den 80-mm-Bondrucker wählen, Ränder „Keine“, Skalierung 100 %.
+**Bondrucker:** Auf der Website-Testkasse im Druckdialog den 80-mm-Bondrucker wählen, Ränder „Keine“, Skalierung 100 %. Die Windows-Kasse druckt direkt (siehe unten).
 
 ### Windows-Programm (`kasse-app/`)
 
@@ -124,22 +124,32 @@ Die Kasse gibt es auch als eigenes Windows-Programm. Es arbeitet mit einer eigen
 - **Start:** Logo, Kacheln *Kasse*, *Server*, *Datenbank* und die Tageszahlen (Umsatz, Bons, Ø Bon, Kassenbestand). Die Kasse wird nur hier über die Kachel gestartet.
 - **Im Verkaufsbildschirm** gibt es keine Seitenleiste. Unten links führt **Home** zur Startseite – erst nach Eingabe der PIN („Zurück zur Kasse“ geht ohne PIN).
 - **Kasse:**
-  - Links Suche, Funktionstasten und Schnelltasten (frei einstellbar, mit Gruppen-Reitern, Farben und drei Größen).
+  - Links Funktionstasten und Schnelltasten (frei einstellbar, mit Gruppen-Reitern, Farben und drei Größen).
+  - **Suchen (Lupe, F2):** öffnet ein großes Fenster mit Bildschirmtastatur (Buchstaben und Zahlen). Die Treffer erscheinen mit **Artikelfoto** von der Website; ein Tipp legt den Artikel in den Warenkorb. Fotos gibt es nur in der Suche, nicht auf den Schnelltasten.
   - Rechts der Warenkorb, die Summe und der Nummernblock mit BAR und KARTE; unten eine Leiste mit Kassierer, Sync, Uhrzeit und Datum.
   - Funktionen: Rabatt auf eine Position oder den ganzen Bon (Prozent oder Betrag), Preis ändern, freier Artikel mit MwSt-Wahl, Leergut-Rücknahme, Bon parken (ein Klick, ohne Notiz), letzten Bon nachdrucken.
   - **Geparkte Bons:** Fenster mit allen geparkten Bons; ein Klick zeigt rechts Betrag und Artikel mit den Knöpfen *Abkassieren*, *Bearbeiten* (weiter scannen) und *Löschen*.
   - Bezahlen bar (mit Schnellbeträgen und Rückgeld), mit Karte oder gemischt (Teil Karte, Rest bar). Negative Summen (z. B. Leergut) werden ausgezahlt.
+  - **Beträge wie an der Kasse:** Ziffern laufen in die Cent-Stellen, `1010` ergibt **10,10 €**, `500` ergibt 5,00 €. Das gilt für alle Betragsfelder (gegeben, Kartenbetrag, freier Artikel, Preis, Leergut, Rabatt in €, Kassenbuch, Zählen).
+  - **Nach dem Abschluss** (bar oder Karte) wird der Bon ohne Vorschau sofort auf dem Bondrucker gedruckt und die **Kassenschublade** geht auf. Auf dem Bildschirm steht groß das Rückgeld. Optional geht die Kasse nach einstellbarer Zeit (2–60 s) automatisch zurück zum Verkauf.
   - Tastenkürzel F2–F9 und F12 (Übersicht unter *Einstellungen → Tastenkürzel*).
 - **Bonhistorie:** Wird ein Bon gelöscht (nur Administrator, nur für Testdaten), rücken die folgenden Bons nach, damit die Nummern lückenlos bleiben. Filter nach Zeitraum, Kassierer, Zahlart, Art und Status, Suche nach Bon-Nr., EAN oder Artikel, Detailansicht mit Druck, **Storno** (ganzer Bon) und **Retoure** (einzelne Mengen), Export als CSV.
 - **Berichte:** X-Bericht, Kassensturz mit Zählprotokoll (Scheine und Münzen), Z-Bericht mit Kassenbestand (Soll, gezählt, Differenz), Stornos und Rabatten, Liste aller Z-Berichte, CSV-Export.
 - **Kassenbuch:** Anfangsbestand, Einlagen und Entnahmen mit Grund, Soll-Bestand und Zwischenzählung.
 - **Statistik:** Umsatz, Bons, Ø Bon, Artikel, Stornos; Umsatz je Stunde bzw. Tag als Diagramm oder Tabelle; Top-10-Artikel, Zahlarten, Kassierer, MwSt; Zeiträume von heute bis eigener Zeitraum.
 - **Artikel:** alle synchronisierten Artikel mit Suche, Filtern, Sortierung und Stern für Schnelltasten.
-- **Einstellungen:** Mein Konto, Darstellung, Tastenkürzel, Geschäft (Name, Straße, PLZ/Ort, Telefon, E-Mail, Steuernummer, USt-IdNr. – stehen automatisch oben auf jedem Bon, mit Vorschau), Kasse & Zahlung, Schnelltasten, Bon & Druck (immer/nachfragen/nie, Kopien), Bon-Layout, Z-Bericht-Layout, Benutzer & Rechte, Server, Daten & Sicherung (Datensicherung erstellen/einspielen, CSV-Export, Testdaten löschen), Über.
+- **Einstellungen:** Mein Konto, Darstellung, Tastenkürzel, Geschäft (Name, Straße, PLZ/Ort, Telefon, E-Mail, Steuernummer, USt-IdNr. – stehen automatisch oben auf jedem Bon, mit Vorschau), Kasse & Zahlung, Schnelltasten, Bon & Druck (Bondrucker direkt oder Druckdialog, Drucker, Papierbreite, Abschneiden, Testdruck, automatisch/nachfragen/nie, Kopien, Kassenschublade, automatisch zurück zum Verkauf), Bon-Layout, Z-Bericht-Layout, Benutzer & Rechte, Server, Daten & Sicherung (Datensicherung erstellen/einspielen, CSV-Export, Testdaten löschen), Über.
 - **Bon-Layout und Z-Bericht-Layout:** Bausteine von oben nach unten (z. B. Ladenname, Firmendaten, Freitext, Artikel, Summe, Zahlung, MwSt-Tabelle, Kassenbestand, Trennlinien) verschieben, bearbeiten, löschen und hinzufügen, mit Live-Vorschau.
-- Die Artikel (EAN, Name, Marke, VK brutto, MwSt, Pfand) werden von der Website geholt: beim Start, alle 5 Minuten und per „Jetzt synchronisieren“. Ohne Internet wird mit dem letzten Stand weitergearbeitet.
+- Die Artikel (EAN, Name, Marke, VK brutto, MwSt, Pfand, Foto) werden von der Website geholt: beim Start, alle 5 Minuten und per „Jetzt synchronisieren“. Ohne Internet wird mit dem letzten Stand weitergearbeitet.
 - Verkäufe und Z-Berichte bleiben auf dem PC. Das Programm schreibt nichts in die Artikeldatenbank zurück.
-- Bons und Z-Berichte werden über den Windows-Druckdialog gedruckt (80 mm).
+- **Bondrucker:** Bons und Z-Berichte gehen ohne Dialog direkt an den Bondrucker (ESC/POS: Epson TM, Bixolon, Star im ESC/POS-Modus und die meisten 58/80-mm-Drucker). Die Kassenschublade hängt am Drucker und wird über ihn geöffnet. Wahlweise geht der Druck weiter über den Windows-Druckdialog.
+
+**Bondrucker und Schublade einrichten:**
+
+1. Den Bondrucker mit dem Windows-Treiber des Herstellers installieren (er muss unter *Windows-Einstellungen → Drucker* erscheinen). Die Schublade per Kabel am Drucker anschließen.
+2. In der Kasse unter **Einstellungen → Bon & Druck** die Druckart **„Bondrucker direkt“** und den Drucker wählen (ohne Auswahl wird der Windows-Standarddrucker genommen).
+3. Papierbreite wählen (80 mm oder 58 mm) und **Testdruck** sowie **Schublade testen** drücken. Erscheint statt „€“ ein falsches Zeichen, den Zeichensatz PC437 wählen.
+4. Unter *Nach dem Verkauf* festlegen: Bon automatisch drucken, Schublade bei jedem Verkauf oder nur bei Barzahlung, automatisch zurück zum Verkauf nach … Sekunden.
 
 **Installer herunterladen (ohne GitHub-Anmeldung):**
 

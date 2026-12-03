@@ -1,9 +1,13 @@
 /** Alle Einstellungen der Kasse (Tabelle settings, Schlüssel → Text) */
 import type { DiscountRule } from "@shared/kasse";
 import { parseLayout, withShopHeader, type LayoutBlock, type ShopInfo } from "@shared/kassedruck";
+import type { Charset } from "@shared/escpos";
 import { batch, select } from "./db";
 
 export type PrintMode = "immer" | "fragen" | "nie";
+export type PrintTarget = "bondrucker" | "dialog";
+export type DrawerMode = "immer" | "bar" | "nie";
+export type PrintWidth = 32 | 42 | 48;
 export type Theme = "hell" | "dunkel" | "system";
 export type UiScale = "normal" | "gross";
 export type HotkeySize = "klein" | "normal" | "gross";
@@ -61,6 +65,13 @@ export type Settings = {
   // Bon & Druck
   printMode: PrintMode;
   printCopies: number;
+  printTarget: PrintTarget; // Bondrucker direkt (ESC/POS) oder Windows-Druckdialog
+  printerName: string; // leer = Windows-Standarddrucker
+  printWidth: PrintWidth; // Zeichen je Zeile
+  printCharset: Charset;
+  printCut: boolean; // Papier abschneiden
+  drawerMode: DrawerMode; // Kassenschublade beim Abschluss öffnen
+  autoReturnSeconds: number; // nach dem Abschluss automatisch zurück zum Verkauf (0 = aus)
   receiptLayout: LayoutBlock[];
   zLayout: LayoutBlock[];
   // Kasse
@@ -98,6 +109,13 @@ export type SettingKey =
   | "shopVatId"
   | "printMode"
   | "printCopies"
+  | "printTarget"
+  | "printerName"
+  | "printWidth"
+  | "printCharset"
+  | "printCut"
+  | "drawerMode"
+  | "autoReturnSeconds"
   | "autoPrint"
   | "receiptLayout"
   | "zLayout"
@@ -197,8 +215,15 @@ export async function getSettings(): Promise<Settings> {
       taxNo: m.get("shopTaxNo") ?? "",
       vatId: m.get("shopVatId") ?? "",
     },
-    printMode: oneOf(m.get("printMode"), ["immer", "fragen", "nie"] as const, m.get("autoPrint") === "1" ? "immer" : "nie"),
+    printMode: oneOf(m.get("printMode"), ["immer", "fragen", "nie"] as const, m.get("autoPrint") === "0" ? "nie" : "immer"),
     printCopies: num(m.get("printCopies"), 1, 1, 3),
+    printTarget: oneOf(m.get("printTarget"), ["bondrucker", "dialog"] as const, "bondrucker"),
+    printerName: m.get("printerName") ?? "",
+    printWidth: ([32, 42, 48] as const).find((w) => String(w) === m.get("printWidth")) ?? 42,
+    printCharset: oneOf(m.get("printCharset"), ["pc858", "pc437"] as const, "pc858"),
+    printCut: flag(m.get("printCut"), true),
+    drawerMode: oneOf(m.get("drawerMode"), ["immer", "bar", "nie"] as const, "immer"),
+    autoReturnSeconds: num(m.get("autoReturnSeconds"), 0, 0, 120),
     receiptLayout,
     zLayout,
     quickNotes: jsonArray(m.get("quickNotes"), [500, 1000, 2000, 5000], (n) => n > 0 && n <= 100_000 && Number.isInteger(n)),

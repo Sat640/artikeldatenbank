@@ -15,6 +15,7 @@ type ApiArticle = {
   price: number | string | null;
   deposit: number | string | null;
   vatRate: number;
+  image?: string | null;
   active?: boolean;
 };
 
@@ -28,6 +29,17 @@ export function validBaseUrl(base: string) {
     return u.protocol === "https:" || u.protocol === "http:";
   } catch {
     return false;
+  }
+}
+
+/** Foto-Adresse absolut machen (eigene Bilder kommen relativ); nur http(s) */
+function imageUrl(img: string | null | undefined, base: string): string | null {
+  if (!img || typeof img !== "string" || img.length > 2000) return null;
+  try {
+    const u = new URL(img, base.trim().replace(/\/+$/, "") + "/");
+    return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : null;
+  } catch {
+    return null;
   }
 }
 
@@ -81,7 +93,7 @@ export async function syncArticles(base: string, apiKey: string): Promise<SyncRe
       depositAmount: a.deposit,
       vatRate: Number(a.vatRate),
     });
-    if (k) list.push(k);
+    if (k) list.push({ ...k, image: imageUrl(a.image, base) });
   }
   await replaceArticles(list);
   const at = new Date().toISOString();

@@ -13,6 +13,8 @@ import {
   type LayoutKind,
   type ShopInfo,
 } from "@shared/kassedruck";
+import { useApp } from "../lib/app";
+import { printReceipt, printZ } from "../lib/print";
 import BonPreview from "./BonPreview";
 
 // ---------------------------------------------------------------- Beispieldaten für die Vorschau
@@ -122,18 +124,28 @@ export default function LayoutEditor({
     setOpen(def.textField || def.style ? blk.id : null);
   };
 
-  const doc = useMemo(() => {
-    if (kind === "bon") return printDocument("Bon-Vorschau", receiptHtml(SAMPLE_RECEIPT, shop, blocks));
-    const z = buildZSummary(SAMPLE_SALES, {
-      zNo: 5,
-      createdAt: new Date().toISOString(),
-      createdBy: "Anna",
-      periodFrom: new Date(Date.now() - 8 * 3600_000).toISOString(),
-      periodTo: new Date().toISOString(),
-      cash: { opening: 10000, deposits: 0, withdrawals: 2000, counted: 8930 },
-    });
-    return printDocument("Z-Bericht-Vorschau", zReportHtml(z, shop, blocks));
-  }, [kind, blocks, shop]);
+  const app = useApp();
+  const zSample = useMemo(
+    () =>
+      buildZSummary(SAMPLE_SALES, {
+        zNo: 5,
+        createdAt: new Date().toISOString(),
+        createdBy: "Anna",
+        periodFrom: new Date(Date.now() - 8 * 3600_000).toISOString(),
+        periodTo: new Date().toISOString(),
+        cash: { opening: 10000, deposits: 0, withdrawals: 2000, counted: 8930 },
+      }),
+    [],
+  );
+  const doc = useMemo(
+    () => (kind === "bon" ? printDocument("Bon-Vorschau", receiptHtml(SAMPLE_RECEIPT, shop, blocks)) : printDocument("Z-Bericht-Vorschau", zReportHtml(zSample, shop, blocks))),
+    [kind, blocks, shop, zSample],
+  );
+  // Probedruck mit dem gerade bearbeiteten Layout (Bondrucker bzw. Druckdialog laut Einstellungen)
+  const testPrint = () => {
+    const s = { ...app.settings, shop };
+    void (kind === "bon" ? printReceipt(SAMPLE_RECEIPT, { ...s, receiptLayout: blocks }, 1) : printZ(zSample, { ...s, zLayout: blocks }));
+  };
 
   const addable = Object.entries(defs).filter(([, d]) => !d.locked);
 
@@ -286,7 +298,7 @@ export default function LayoutEditor({
 
       <div className="xl:sticky xl:top-0 xl:self-start">
         <div className="label mb-2 text-center">Vorschau (Beispieldaten)</div>
-        <BonPreview doc={doc} title={kind === "bon" ? "Bon-Vorschau" : "Z-Bericht-Vorschau"} printLabel="Probedruck" />
+        <BonPreview doc={doc} title={kind === "bon" ? "Bon-Vorschau" : "Z-Bericht-Vorschau"} printLabel="Probedruck" onPrint={testPrint} />
       </div>
     </div>
   );

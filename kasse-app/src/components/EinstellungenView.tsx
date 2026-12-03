@@ -1,4 +1,5 @@
 import {
+  Banknote,
   Building2,
   Database,
   FileText,
@@ -11,6 +12,7 @@ import {
   Palette,
   Plus,
   Printer,
+  RefreshCw,
   Save,
   ScrollText,
   Server,
@@ -27,6 +29,8 @@ import { useCallback, useEffect, useState } from "react";
 import { fmtCents, parseEuro } from "@shared/kasse";
 import { printDocument, receiptHtml, withShopHeader, type LayoutBlock } from "@shared/kassedruck";
 import { useApp } from "../lib/app";
+import { isTauri } from "../lib/db";
+import { listPrinters, openDrawer, printReceipt, printTest, type PrinterList } from "../lib/print";
 import { datedName, openTextFile, saveTextFile } from "../lib/files";
 import { PERMISSION_LABEL, type Permissions } from "../lib/settings";
 import { createBackup, dbStats, deleteAllSales, exportArticlesCsv, exportZCsv, restoreBackup } from "../lib/store";
@@ -46,7 +50,7 @@ const SECTIONS: { id: SectionId; label: string; icon: LucideIcon; hint: string; 
   { id: "geschaeft", label: "Geschäft", icon: Building2, hint: "Name, Adresse, Steuernummer", admin: true, group: "Kasse" },
   { id: "kasse", label: "Kasse & Zahlung", icon: ShoppingCart, hint: "Zahlarten, Rabatte, Leergut", admin: true, group: "Kasse" },
   { id: "schnelltasten", label: "Schnelltasten", icon: LayoutGrid, hint: "Buttons auf der Kasse", admin: true, group: "Kasse" },
-  { id: "druck", label: "Bon & Druck", icon: Printer, hint: "Druckart, Kopien", admin: true, group: "Kasse" },
+  { id: "druck", label: "Bon & Druck", icon: Printer, hint: "Bondrucker, Schublade, nach dem Verkauf", admin: true, group: "Kasse" },
   { id: "bonLayout", label: "Bon-Layout", icon: ScrollText, hint: "Aufbau des Kassenbons", admin: true, group: "Kasse" },
   { id: "zLayout", label: "Z-Bericht-Layout", icon: FileText, hint: "Aufbau des Z-Berichts", admin: true, group: "Kasse" },
   { id: "benutzer", label: "Benutzer & Rechte", icon: Users, hint: "Kassierer, PINs, Rechte", admin: true, group: "Verwaltung" },
@@ -247,7 +251,7 @@ function GeschaeftSection() {
       </div>
       <div className="xl:sticky xl:top-0 xl:self-start">
         <div className="label mb-2 text-center">Vorschau Bon</div>
-        <BonPreview doc={printDocument("Bon-Vorschau", receiptHtml(SAMPLE_RECEIPT, shop, s.receiptLayout))} title="Bon-Vorschau" printLabel="Probedruck" />
+        <BonPreview doc={printDocument("Bon-Vorschau", receiptHtml(SAMPLE_RECEIPT, shop, s.receiptLayout))} title="Bon-Vorschau" printLabel="Probedruck" onPrint={() => void printReceipt(SAMPLE_RECEIPT, { ...s, shop }, 1)} />
       </div>
     </div>
   );
@@ -502,23 +506,127 @@ function KasseSection() {
 
 function DruckSection({ onLayout }: { onLayout: (s: SectionId) => void }) {
   const app = useApp();
+  const toast = useToast();
   const s = app.settings;
+  const [printers, setPrinters] = useState<PrinterList | null>(null);
+  const [busy, setBusy] = useState(false);
+  const native = isTauri();
+  const loadPrinters = useCallback(() => {
+    listPrinters()
+      .then(setPrinters)
+      .catch((e) => {
+        setPrinters({ printers: [], default: null });
+        toast("err", `Drucker konnten nicht gelesen werden: ${String(e)}`);
+      });
+  }, [toast]);
+  useEffect(() => {
+    if (native) loadPrinters();
+  }, [native, loadPrinters]);
+  const names = printers ? [...new Set([...printers.printers, ...(s.printerName ? [s.printerName] : [])])] : [];
+  const test = async (what: "druck" | "schublade") => {
+    setBusy(true);
+    const r = what === "druck" ? await printTest(s) : await openDrawer(s);
+    setBusy(false);
+    if (r.ok) toast("ok", what === "druck" ? "Testdruck gesendet." : "Schublade geöffnet.");
+  };
   return (
     <div className="max-w-2xl space-y-5">
       <div className="card space-y-4">
+        <h2 className="h2">Bondrucker</h2>
         <div>
-          <div className="label">Bon nach dem Verkauf drucken</div>
+          <div className="label">Druckart</div>
+          <Segmented
+            label="Druckart"
+            value={s.printTarget}
+            onChange={(v) => app.save({ printTarget: v })}
+            options={[
+              { value: "bondrucker", label: "Bondrucker direkt (ohne Dialog)" },
+              { value: "dialog", label: "Windows-Druckdialog" },
+            ]}
+          />
+          <p className="mt-1 text-xs text-gray-500">
+            {s.printTarget === "bondrucker"
+              ? "Der Bon wird sofort und ohne Nachfrage auf dem Bondrucker gedruckt (ESC/POS, z. B. Epson TM, Bixolon, Star im ESC/POS-Modus und die meisten 58/80-mm-Bondrucker)."
+              : "Es öffnet sich der Windows-Druckdialog. Dort den Bondrucker wählen, Ränder „Keine“, Skalierung 100 %."}
+          </p>
+        </div>
+        <Field label="Drucker (an diesem Drucker hängt auch die Kassenschublade)" htmlFor="drucker">
+          {native ? (
+            <div className="flex gap-2">
+              <select id="drucker" className="input" value={s.printerName} onChange={(e) => app.save({ printerName: e.target.value })}>
+                <option value="">Windows-Standarddrucker{printers?.default ? ` (${printers.default})` : ""}</option>
+                {names.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                    {printers && !printers.printers.includes(n) ? " (nicht gefunden)" : ""}
+                  </option>
+                ))}
+              </select>
+              <button type="button" className="btn" onClick={loadPrinters} title="Druckerliste neu laden">
+                <RefreshCw size={16} />
+              </button>
+            </div>
+          ) : (
+            <p className="alert-info">Die Druckerauswahl gibt es nur im Windows-Programm.</p>
+          )}
+        </Field>
+        {s.printTarget === "bondrucker" && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <div className="label">Papierbreite</div>
+              <Segmented
+                label="Papierbreite"
+                value={String(s.printWidth) as "32" | "42" | "48"}
+                onChange={(v) => app.save({ printWidth: v })}
+                options={[
+                  { value: "32", label: "58 mm" },
+                  { value: "42", label: "80 mm" },
+                  { value: "48", label: "80 mm breit" },
+                ]}
+              />
+              <p className="mt-1 text-xs text-gray-500">{s.printWidth} Zeichen je Zeile. Abgeschnittene Zeilen: kleinere Breite wählen.</p>
+            </div>
+            <div>
+              <div className="label">Zeichensatz</div>
+              <Segmented
+                label="Zeichensatz"
+                value={s.printCharset}
+                onChange={(v) => app.save({ printCharset: v })}
+                options={[
+                  { value: "pc858", label: "PC858 (mit €)" },
+                  { value: "pc437", label: "PC437" },
+                ]}
+              />
+              <p className="mt-1 text-xs text-gray-500">Erscheint statt „€“ ein falsches Zeichen: PC437 wählen (dann „EUR“).</p>
+            </div>
+          </div>
+        )}
+        {s.printTarget === "bondrucker" && <Toggle label="Papier nach dem Bon abschneiden" hint="Für Drucker mit Abschneider" checked={s.printCut} onChange={(v) => app.save({ printCut: v ? "1" : "0" })} />}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn" disabled={busy || !native || s.printTarget !== "bondrucker"} onClick={() => test("druck")}>
+            <Printer size={16} /> Testdruck
+          </button>
+          <button type="button" className="btn" disabled={busy || !native} onClick={() => test("schublade")}>
+            <Banknote size={16} /> Schublade testen
+          </button>
+        </div>
+      </div>
+
+      <div className="card space-y-4">
+        <h2 className="h2">Nach dem Verkauf</h2>
+        <div>
+          <div className="label">Bon drucken</div>
           <Segmented
             label="Bon drucken"
             value={s.printMode}
             onChange={(v) => app.save({ printMode: v })}
             options={[
-              { value: "immer", label: "Immer" },
+              { value: "immer", label: "Automatisch" },
               { value: "fragen", label: "Nachfragen" },
               { value: "nie", label: "Nie" },
             ]}
           />
-          <p className="mt-1 text-xs text-gray-500">Bei „Nie“ kann der Bon trotzdem jederzeit gedruckt werden.</p>
+          <p className="mt-1 text-xs text-gray-500">Bei „Nie“ kann der Bon trotzdem jederzeit gedruckt werden („Letzter Bon“, Bons).</p>
         </div>
         <div>
           <div className="label">Anzahl Exemplare</div>
@@ -533,7 +641,39 @@ function DruckSection({ onLayout }: { onLayout: (s: SectionId) => void }) {
             ]}
           />
         </div>
+        <div>
+          <div className="label">Kassenschublade öffnen</div>
+          <Segmented
+            label="Kassenschublade"
+            value={s.drawerMode}
+            onChange={(v) => app.save({ drawerMode: v })}
+            options={[
+              { value: "immer", label: "Bei jedem Verkauf" },
+              { value: "bar", label: "Nur bei Barzahlung" },
+              { value: "nie", label: "Nie" },
+            ]}
+          />
+          <p className="mt-1 text-xs text-gray-500">Die Schublade wird über den Bondrucker geöffnet (Kabel vom Drucker zur Schublade).</p>
+        </div>
+        <Toggle
+          label="Automatisch zurück zum Verkauf"
+          hint="Nach dem Abschluss erscheint nach der eingestellten Zeit wieder der leere Verkaufsbildschirm."
+          checked={s.autoReturnSeconds > 0}
+          onChange={(v) => app.save({ autoReturnSeconds: v ? "5" : "0" })}
+        />
+        {s.autoReturnSeconds > 0 && (
+          <div>
+            <div className="label">Zurück nach</div>
+            <Segmented
+              label="Zurück nach Sekunden"
+              value={String(s.autoReturnSeconds)}
+              onChange={(v) => app.save({ autoReturnSeconds: v })}
+              options={["2", "3", "5", "10", "15", "30", "60"].map((v) => ({ value: v, label: `${v} s` }))}
+            />
+          </div>
+        )}
       </div>
+
       <div className="grid gap-3 sm:grid-cols-2">
         <button type="button" className="card flex items-center gap-3 text-left transition hover:border-brand-500" onClick={() => onLayout("bonLayout")}>
           <ScrollText size={20} className="text-brand-600" /> <span className="font-medium text-slate-900">Bon-Layout bearbeiten</span>
@@ -541,10 +681,6 @@ function DruckSection({ onLayout }: { onLayout: (s: SectionId) => void }) {
         <button type="button" className="card flex items-center gap-3 text-left transition hover:border-brand-500" onClick={() => onLayout("zLayout")}>
           <FileText size={20} className="text-brand-600" /> <span className="font-medium text-slate-900">Z-Bericht-Layout bearbeiten</span>
         </button>
-      </div>
-      <div className="card text-sm text-gray-600">
-        <h2 className="h2 mb-2">Bondrucker einrichten</h2>
-        Gedruckt wird über den Windows-Druckdialog. Dort den 80-mm-Bondrucker wählen, Ränder „Keine“ und Skalierung 100 %. Tipp: Den Bondrucker in Windows als Standarddrucker festlegen.
       </div>
     </div>
   );

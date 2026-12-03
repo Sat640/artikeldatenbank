@@ -2,7 +2,7 @@ import { Printer } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { printHtml } from "@shared/kassedruck";
 
-/** Bon bzw. Z-Bericht in Druckansicht (80 mm); Druck über den Windows-Druckdialog */
+/** Bon bzw. Z-Bericht in Druckansicht (80 mm); Druck über onPrint (Bondrucker) oder den Windows-Druckdialog */
 export default function BonPreview({
   doc,
   title,

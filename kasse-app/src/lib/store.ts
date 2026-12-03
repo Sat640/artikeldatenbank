@@ -34,7 +34,7 @@ const inList = (n: number) => Array.from({ length: n }, () => "?").join(",");
 
 // ---------------------------------------------------------------- Artikel
 
-type ArticleRow = { id: number; ean: string | null; name: string; brand: string | null; price: number; deposit: number; vat_rate: number; active: number };
+type ArticleRow = { id: number; ean: string | null; name: string; brand: string | null; price: number; deposit: number; vat_rate: number; active: number; image?: string | null };
 
 const toArticle = (r: ArticleRow): KasseArticle => ({
   id: r.id,
@@ -44,6 +44,7 @@ const toArticle = (r: ArticleRow): KasseArticle => ({
   price: r.price,
   deposit: r.deposit,
   vatRate: r.vat_rate,
+  image: r.image ?? null,
 });
 
 /** Ersetzt den lokalen Artikelbestand komplett durch die synchronisierten Artikel */
@@ -51,8 +52,8 @@ export async function replaceArticles(list: KasseArticle[]) {
   const stmts: Stmt[] = [{ sql: "DELETE FROM articles" }];
   for (const a of list) {
     stmts.push({
-      sql: "INSERT INTO articles (id, ean, name, brand, price, deposit, vat_rate, active) VALUES (?, ?, ?, ?, ?, ?, ?, 1)",
-      params: [a.id, a.ean, a.name, a.brand, a.price, a.deposit, a.vatRate],
+      sql: "INSERT INTO articles (id, ean, name, brand, price, deposit, vat_rate, active, image) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)",
+      params: [a.id, a.ean, a.name, a.brand, a.price, a.deposit, a.vatRate, a.image ?? null],
     });
   }
   await batch(stmts);
@@ -76,13 +77,13 @@ export async function lookupByEan(code: string): Promise<LookupResult> {
 
 const likeTerm = (q: string) => `%${q.replace(/[\\%_]/g, (m) => "\\" + m)}%`;
 
-export async function searchArticles(q: string): Promise<KasseArticle[]> {
+export async function searchArticles(q: string, opts: { minLength?: number; limit?: number } = {}): Promise<KasseArticle[]> {
   const term = q.trim().slice(0, 60);
-  if (term.length < 2) return [];
+  if (term.length < (opts.minLength ?? 2)) return [];
   const rows = await select<ArticleRow>(
     `SELECT * FROM articles WHERE active = 1 AND (name LIKE ?1 ESCAPE '\\' OR brand LIKE ?1 ESCAPE '\\' OR ean LIKE ?1 ESCAPE '\\')
-     ORDER BY name COLLATE NOCASE LIMIT 24`,
-    [likeTerm(term)],
+     ORDER BY name COLLATE NOCASE LIMIT ?2`,
+    [likeTerm(term), Math.min(100, opts.limit ?? 24)],
   );
   return rows.map(toArticle);
 }
@@ -778,7 +779,7 @@ export async function exportArticlesCsv() {
 const BACKUP_TABLES: Record<string, string[]> = {
   settings: ["key", "value"],
   users: ["id", "name", "pin_hash", "role", "active", "created_at"],
-  articles: ["id", "ean", "name", "brand", "price", "deposit", "vat_rate", "active"],
+  articles: ["id", "ean", "name", "brand", "price", "deposit", "vat_rate", "active", "image"],
   z_reports: ["id", "created_at", "created_by", "period_from", "period_to", "summary"],
   sales: ["id", "created_at", "cashier", "user_id", "payment", "total", "card_amount", "given", "change", "discount", "kind", "ref_sale_id", "cancelled_by", "note", "z_report_id"],
   sale_items: ["id", "sale_id", "article_id", "ean", "name", "quantity", "unit_price", "deposit", "vat_rate", "discount", "discount_pct"],
