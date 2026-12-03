@@ -148,7 +148,7 @@ Die Kasse gibt es auch als eigenes Windows-Programm. Es arbeitet mit einer eigen
 
 Die Datei herunterladen und starten. Erscheint im Browser eine Warnung zum Download, „Beibehalten“ wählen.
 
-Neue Versionen werden über ein Tag `kasse-v…` (z. B. `kasse-v0.7.0`) als Release veröffentlicht. Zwischenstände ohne Release gibt es nur bei angemeldeten Nutzern unter **Actions → „Testkasse Windows-Installer“ → Lauf öffnen → Artifacts**.
+Jede neue Versionsnummer wird beim Bauen automatisch als Release `kasse-v…` veröffentlicht. Die Installer der einzelnen Läufe gibt es außerdem für angemeldete Nutzer unter **Actions → „Testkasse Windows-Installer“ → Lauf öffnen → Artifacts**.
 
 Der Installer wird bei jeder Änderung an `kasse-app/` neu gebaut. Über **Actions → Testkasse Windows-Installer → Run workflow** lässt er sich auch von Hand bauen. Wird ein Tag `kasse-v…` (z. B. `kasse-v0.1.0`) gepusht, erscheint der Installer zusätzlich unter **Releases**.
 
