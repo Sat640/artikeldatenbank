@@ -27,7 +27,7 @@ const L = (name: string, quantity: number, unitPrice: number, deposit: number, v
   vatRate,
 });
 const SAMPLE_LINES = [L("Cola 0,5 l", 2, 129, 25, 19, 1), L("Basmati Reis 1 kg", 1, 399, 0, 7, 2), L("Tragetasche", 1, 10, 0, 0, 3)];
-const SAMPLE_RECEIPT: Receipt = {
+export const SAMPLE_RECEIPT: Receipt = {
   no: 123,
   createdAt: new Date().toISOString(),
   cashier: "Anna",

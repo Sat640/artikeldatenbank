@@ -135,7 +135,7 @@ Die Kasse gibt es auch als eigenes Windows-Programm. Es arbeitet mit einer eigen
 - **Kassenbuch:** Anfangsbestand, Einlagen und Entnahmen mit Grund, Soll-Bestand und Zwischenzählung.
 - **Statistik:** Umsatz, Bons, Ø Bon, Artikel, Stornos; Umsatz je Stunde bzw. Tag als Diagramm oder Tabelle; Top-10-Artikel, Zahlarten, Kassierer, MwSt; Zeiträume von heute bis eigener Zeitraum.
 - **Artikel:** alle synchronisierten Artikel mit Suche, Filtern, Sortierung und Stern für Schnelltasten.
-- **Einstellungen:** Mein Konto, Darstellung, Tastenkürzel, Geschäft (Adresse, Telefon, Steuernummer, USt-IdNr. für den Bon), Kasse & Zahlung, Schnelltasten, Bon & Druck (immer/nachfragen/nie, Kopien), Bon-Layout, Z-Bericht-Layout, Benutzer & Rechte, Server, Daten & Sicherung (Datensicherung erstellen/einspielen, CSV-Export, Testdaten löschen), Über.
+- **Einstellungen:** Mein Konto, Darstellung, Tastenkürzel, Geschäft (Name, Straße, PLZ/Ort, Telefon, E-Mail, Steuernummer, USt-IdNr. – stehen automatisch oben auf jedem Bon, mit Vorschau), Kasse & Zahlung, Schnelltasten, Bon & Druck (immer/nachfragen/nie, Kopien), Bon-Layout, Z-Bericht-Layout, Benutzer & Rechte, Server, Daten & Sicherung (Datensicherung erstellen/einspielen, CSV-Export, Testdaten löschen), Über.
 - **Bon-Layout und Z-Bericht-Layout:** Bausteine von oben nach unten (z. B. Ladenname, Firmendaten, Freitext, Artikel, Summe, Zahlung, MwSt-Tabelle, Kassenbestand, Trennlinien) verschieben, bearbeiten, löschen und hinzufügen, mit Live-Vorschau.
 - Die Artikel (EAN, Name, Marke, VK brutto, MwSt, Pfand) werden von der Website geholt: beim Start, alle 5 Minuten und per „Jetzt synchronisieren“. Ohne Internet wird mit dem letzten Stand weitergearbeitet.
 - Verkäufe und Z-Berichte bleiben auf dem PC. Das Programm schreibt nichts in die Artikeldatenbank zurück.
@@ -152,9 +152,10 @@ Der Installer wird bei jeder Änderung an `kasse-app/` neu gebaut. Über **Actio
 
 **Neue Version installieren (Update):** Das Programm aktualisiert sich nicht selbst.
 
-1. Wie oben den Installer aus dem **neuesten** Lauf herunterladen. Das ist der oberste Eintrag in der Liste; der Dateiname enthält die Versionsnummer, z. B. `Testkasse_0.6.0_x64-setup.exe`.
+1. Wie oben den Installer aus dem **neuesten** Lauf herunterladen. Das ist der oberste Eintrag in der Liste; der Dateiname enthält die Versionsnummer, z. B. `Testkasse_0.7.0_x64-setup.exe`.
 2. Die Testkasse schließen und den neuen Installer starten. Er ersetzt die alte Version. Vorher deinstallieren ist nicht nötig.
-3. Verkäufe, Z-Berichte, Schnelltasten und Einstellungen bleiben erhalten, weil sie getrennt vom Programm gespeichert sind.
+3. Alle Daten bleiben erhalten, weil sie getrennt vom Programm gespeichert sind: Verkäufe, Z-Berichte, Kassenbuch, Benutzer und PINs, Schnelltasten, Bon-Layout und alle Einstellungen, auch Server-Adresse und Schlüssel. Zur Sicherheit vorher unter *Einstellungen → Daten & Sicherung* eine Sicherung erstellen.
+   Nur beim **Deinstallieren** fragt Windows, ob auch die App-Daten gelöscht werden sollen – dort den Haken **nicht** setzen.
 4. Die installierte Version steht unten auf dem Startbildschirm („Testkasse Version …“).
 
 **Windows-Warnung beim ersten Start:** Das Programm ist nicht signiert, deshalb zeigt Windows „Der Computer wurde durch Windows geschützt“ (SmartScreen).

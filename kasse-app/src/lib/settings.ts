@@ -1,6 +1,6 @@
 /** Alle Einstellungen der Kasse (Tabelle settings, Schlüssel → Text) */
 import type { DiscountRule } from "@shared/kasse";
-import { parseLayout, type LayoutBlock, type ShopInfo } from "@shared/kassedruck";
+import { parseLayout, withShopHeader, type LayoutBlock, type ShopInfo } from "@shared/kassedruck";
 import { batch, select } from "./db";
 
 export type PrintMode = "immer" | "fragen" | "nie";
@@ -149,15 +149,21 @@ export async function getSettings(): Promise<Settings> {
   const rows = await select<{ key: string; value: string }>("SELECT key, value FROM settings");
   const m = new Map(rows.map((r) => [r.key, r.value]));
 
-  // Ab Version 0.4: Testkassen-Hinweise einmalig aus gespeicherten Layouts entfernen
+  // Einmalige Anpassungen gespeicherter Layouts (layoutVersion)
   let receiptLayout = parseLayout(m.get("receiptLayout"), "bon");
   let zLayout = parseLayout(m.get("zLayout"), "z");
-  if (m.get("layoutVersion") !== "2") {
-    const strip = (l: LayoutBlock[]) => l.filter((b) => b.type !== "testHinweis" && b.type !== "fussHinweis");
-    receiptLayout = strip(receiptLayout);
-    zLayout = strip(zLayout);
+  const layoutVersion = Number(m.get("layoutVersion") ?? 0) || 0;
+  if (layoutVersion < 3) {
+    if (layoutVersion < 2) {
+      // ab 0.4: keine Testkassen-Hinweise mehr
+      const strip = (l: LayoutBlock[]) => l.filter((b) => b.type !== "testHinweis" && b.type !== "fussHinweis");
+      receiptLayout = strip(receiptLayout);
+      zLayout = strip(zLayout);
+    }
+    // ab 0.7: Name, Adresse, Telefon, E-Mail und Steuernummer stehen oben auf dem Bon
+    receiptLayout = withShopHeader(receiptLayout);
     await saveSettings({
-      layoutVersion: "2",
+      layoutVersion: "3",
       ...(m.has("receiptLayout") ? { receiptLayout: JSON.stringify(receiptLayout) } : {}),
       ...(m.has("zLayout") ? { zLayout: JSON.stringify(zLayout) } : {}),
     });

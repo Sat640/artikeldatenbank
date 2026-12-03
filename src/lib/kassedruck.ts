@@ -155,6 +155,7 @@ export const DEFAULT_LAYOUTS: Record<LayoutKind, LayoutBlock[]> = {
   bon: [
     b("laden", { align: "mitte", size: "gross", bold: true }),
     b("firma", { align: "mitte" }),
+    b("steuer"),
     { ...b("linie"), id: "linie-1" },
     b("bonKopf"),
     b("kassierer"),
@@ -167,7 +168,6 @@ export const DEFAULT_LAYOUTS: Record<LayoutKind, LayoutBlock[]> = {
     { ...b("linie"), id: "linie-4" },
     b("mwst"),
     { ...b("linie"), id: "linie-5" },
-    b("steuer"),
     b("zHinweis"),
     { ...b("text"), id: "text-dank", text: "Vielen Dank für Ihren Einkauf!", align: "mitte" },
   ],
@@ -203,6 +203,20 @@ export const TESTKASSE_LAYOUTS: Record<LayoutKind, LayoutBlock[]> = {
 
 const ALIGNS: BlockAlign[] = ["links", "mitte", "rechts"];
 const SIZES: BlockSize[] = ["klein", "normal", "gross"];
+
+/** Kopf des Bons in fester Reihenfolge: Ladenname, Firmendaten (Straße, PLZ/Ort, Telefon, E-Mail), Steuernummer/USt-IdNr. */
+export const SHOP_HEADER = ["laden", "firma", "steuer"] as const;
+
+/**
+ * Stellt die Firmendaten-Bausteine an den Anfang des Bons (nach einem evtl. Testkassen-Hinweis).
+ * Vorhandene Einstellungen der Bausteine (Ausrichtung, Größe …) bleiben erhalten, fehlende werden ergänzt.
+ */
+export function withShopHeader(layout: LayoutBlock[]): LayoutBlock[] {
+  const head = SHOP_HEADER.map((t) => layout.find((x) => x.type === t) ?? DEFAULT_LAYOUTS.bon.find((x) => x.type === t)!);
+  const rest = layout.filter((x) => !(SHOP_HEADER as readonly string[]).includes(x.type));
+  const at = rest[0]?.type === "testHinweis" ? 1 : 0;
+  return [...rest.slice(0, at), ...head.map((x) => ({ ...x })), ...rest.slice(at)];
+}
 
 /** Prüft ein gespeichertes Layout. Unbekannte Bausteine fallen weg, Texte werden gekürzt. */
 export function sanitizeLayout(raw: unknown, kind: LayoutKind): LayoutBlock[] {

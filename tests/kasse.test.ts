@@ -445,3 +445,43 @@ test("CSV: Semikolon, Anführungszeichen, BOM", () => {
   ]);
   assert.equal(csv, '﻿a;"b;c";"d""e"\r\n1;;x');
 });
+
+import { withShopHeader } from "../src/lib/kassedruck";
+
+test("Firmendaten stehen oben auf dem Bon, in fester Reihenfolge", () => {
+  // altes Layout: Firmendaten fehlen, Steuernummer unten, Ladenname weiter unten und eigens gestaltet
+  const old = [
+    { id: "kopf", type: "bonKopf" },
+    { id: "laden", type: "laden", align: "links" as const, size: "normal" as const },
+    { id: "pos", type: "positionen" },
+    { id: "st", type: "steuer" },
+  ];
+  const l = withShopHeader(old);
+  assert.deepEqual(
+    l.map((b) => b.type),
+    ["laden", "firma", "steuer", "bonKopf", "positionen"],
+  );
+  assert.equal(l[0].align, "links"); // eigene Gestaltung bleibt
+  // Testkassen-Hinweis bleibt ganz oben
+  assert.deepEqual(
+    withShopHeader([{ id: "t", type: "testHinweis" }, { id: "p", type: "positionen" }]).map((b) => b.type),
+    ["testHinweis", "laden", "firma", "steuer", "positionen"],
+  );
+  const html = receiptHtml(
+    { no: 1, createdAt: "2026-12-03T09:00:00Z", cashier: "A", payment: "karte", given: null, change: null, lines: [line(cola, 1)] },
+    { name: "Singh's Mart", street: "Hauptstr. 1", city: "12345 Stadt", phone: "0123", email: "info@x.de", taxNo: "12/345", vatId: "DE1" },
+    l,
+  );
+  const order = ["Singh&#39;s Mart", "Hauptstr. 1", "12345 Stadt", "Tel. 0123", "info@x.de", "St.-Nr. 12/345", "USt-IdNr. DE1", "Bon-Nr. 1"].map((t) => html.indexOf(t));
+  assert.ok(order.every((x) => x >= 0), JSON.stringify(order));
+  assert.deepEqual([...order].sort((a, b) => a - b), order);
+  // leere Angaben werden weggelassen
+  const nur = receiptHtml({ no: 1, createdAt: "2026-12-03T09:00:00Z", cashier: "A", payment: "karte", given: null, change: null, lines: [line(cola, 1)] }, { name: "Laden", phone: "0123" }, l);
+  assert.match(nur, /Tel\. 0123/);
+  assert.doesNotMatch(nur, /St\.-Nr\./);
+  // Standard-Layout hat den Kopf bereits oben
+  assert.deepEqual(
+    DEFAULT_LAYOUTS.bon.slice(0, 3).map((b) => b.type),
+    ["laden", "firma", "steuer"],
+  );
+});

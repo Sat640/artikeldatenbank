@@ -25,14 +25,15 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { fmtCents, parseEuro } from "@shared/kasse";
-import type { LayoutBlock } from "@shared/kassedruck";
+import { printDocument, receiptHtml, withShopHeader, type LayoutBlock } from "@shared/kassedruck";
 import { useApp } from "../lib/app";
 import { datedName, openTextFile, saveTextFile } from "../lib/files";
 import { PERMISSION_LABEL, type Permissions } from "../lib/settings";
 import { createBackup, dbStats, deleteAllSales, exportArticlesCsv, exportZCsv, restoreBackup } from "../lib/store";
 import { ROLE_LABEL, changeOwnPin, deleteUser, listUsers, saveUser, type Role, type User } from "../lib/users";
 import { Field, Modal, Segmented, Toggle, useToast } from "../ui/ui";
-import LayoutEditor from "./LayoutEditor";
+import BonPreview from "./BonPreview";
+import LayoutEditor, { SAMPLE_RECEIPT } from "./LayoutEditor";
 import SchnelltastenView from "./SchnelltastenView";
 import ServerView from "./ServerView";
 
@@ -189,30 +190,65 @@ function GeschaeftSection() {
       <input id={key} className="input" value={v[key]} placeholder={placeholder} maxLength={80} onChange={(e) => setV((x) => ({ ...x, [key]: e.target.value }))} />
     </Field>
   );
+  // Vorschau mit den eingegebenen (noch nicht gespeicherten) Angaben
+  const shop = {
+    name: v.shopNameOverride.trim() || s.syncedShopName || "Singh's Mart",
+    street: v.shopStreet.trim(),
+    city: v.shopCity.trim(),
+    phone: v.shopPhone.trim(),
+    email: v.shopEmail.trim(),
+    taxNo: v.shopTaxNo.trim(),
+    vatId: v.shopVatId.trim(),
+  };
+  const missing = ["firma", "steuer"].filter((t) => !s.receiptLayout.some((b) => b.type === t));
   return (
-    <div className="max-w-2xl space-y-4">
-      <div className="card space-y-4">
-        {f("shopNameOverride", "Name des Geschäfts", s.syncedShopName || "Singh's Mart", "Leer = Name aus der Artikeldatenbank")}
-        <div className="grid gap-4 sm:grid-cols-2">
-          {f("shopStreet", "Straße und Hausnummer", "Hauptstraße 1")}
-          {f("shopCity", "PLZ und Ort", "12345 Musterstadt")}
-          {f("shopPhone", "Telefon", "0123 456789")}
-          {f("shopEmail", "E-Mail", "info@example.de")}
-          {f("shopTaxNo", "Steuernummer", "12/345/67890")}
-          {f("shopVatId", "USt-IdNr.", "DE123456789")}
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="max-w-2xl space-y-4">
+        <div className="card space-y-4">
+          {f("shopNameOverride", "Name des Geschäfts", s.syncedShopName || "Singh's Mart", "Leer = Name aus der Artikeldatenbank")}
+          <div className="grid gap-4 sm:grid-cols-2">
+            {f("shopStreet", "Straße und Hausnummer", "Hauptstraße 1")}
+            {f("shopCity", "PLZ und Ort", "12345 Musterstadt")}
+            {f("shopPhone", "Telefon", "0123 456789")}
+            {f("shopEmail", "E-Mail", "info@example.de")}
+            {f("shopTaxNo", "Steuernummer", "12/345/67890")}
+            {f("shopVatId", "USt-IdNr.", "DE123456789")}
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={async () => {
+              await app.save(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim()])));
+              toast("ok", "Gespeichert. Die Angaben stehen ab sofort oben auf jedem Bon.");
+            }}
+          >
+            <Save size={16} /> Speichern
+          </button>
         </div>
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={async () => {
-            await app.save(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim()])));
-            toast("ok", "Gespeichert.");
-          }}
-        >
-          <Save size={16} /> Speichern
-        </button>
+        <p className="text-sm text-gray-600">
+          Alle ausgefüllten Angaben stehen automatisch oben auf jedem Bon, in dieser Reihenfolge: Name, Straße, PLZ und Ort, Telefon, E-Mail, Steuernummer, USt-IdNr. Leere Felder werden
+          weggelassen.
+        </p>
+        {missing.length > 0 && (
+          <div className="alert-warn flex flex-wrap items-center gap-3">
+            <span className="flex-1">Im Bon-Layout fehlen Bausteine für die Firmendaten. Ein Klick stellt sie wieder oben auf den Bon.</span>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={async () => {
+                await app.save({ receiptLayout: JSON.stringify(withShopHeader(s.receiptLayout)) });
+                toast("ok", "Firmendaten stehen wieder oben auf dem Bon.");
+              }}
+            >
+              Wiederherstellen
+            </button>
+          </div>
+        )}
       </div>
-      <p className="text-xs text-gray-500">Adresse und Steuernummer erscheinen auf dem Bon über die Bausteine „Firmendaten“ und „Steuernummer / USt-IdNr.“ im Bon-Layout.</p>
+      <div className="xl:sticky xl:top-0 xl:self-start">
+        <div className="label mb-2 text-center">Vorschau Bon</div>
+        <BonPreview doc={printDocument("Bon-Vorschau", receiptHtml(SAMPLE_RECEIPT, shop, s.receiptLayout))} title="Bon-Vorschau" printLabel="Probedruck" />
+      </div>
     </div>
   );
 }
