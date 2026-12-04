@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Check, Lock, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { buildZSummary, type Receipt, type SaleLine, type ZSale } from "@shared/kasse";
+import { REGISTERS, buildZSummary, type Receipt, type SaleLine, type ZSale } from "@shared/kasse";
 import {
   BLOCK_DEFS,
   DEFAULT_LAYOUTS,
@@ -39,6 +39,18 @@ export const SAMPLE_RECEIPT: Receipt = {
   lines: SAMPLE_LINES,
   zReportNo: null,
 };
+/** Beispiel für den kompakten Bon der Augenbrauen-Kasse */
+export const SAMPLE_SERVICE_RECEIPT: Receipt = {
+  no: 7,
+  register: REGISTERS.augenbrauen,
+  createdAt: new Date().toISOString(),
+  cashier: "Anna",
+  payment: "bar",
+  given: 2000,
+  change: 2000 - 1500,
+  lines: [L("Augenbrauen zupfen", 1, 1200, 0, 19, 0), L("Augenbrauen färben", 1, 300, 0, 19, 0)].map((l) => ({ ...l, articleId: null })),
+  zReportNo: null,
+};
 const SAMPLE_SALES: ZSale[] = [
   { id: 121, createdAt: new Date().toISOString(), cashier: "Anna", payment: "bar", lines: SAMPLE_LINES },
   { id: 122, createdAt: new Date().toISOString(), cashier: "Ben", payment: "karte", lines: [L("Mangosaft 1 l", 2, 249, 15, 19, 4)] },
@@ -75,11 +87,15 @@ export default function LayoutEditor({
   layout,
   shop,
   onSave,
+  defaults,
+  sample = SAMPLE_RECEIPT,
 }: {
   kind: LayoutKind;
   layout: LayoutBlock[];
   shop: ShopInfo;
   onSave: (layout: LayoutBlock[]) => Promise<void>;
+  defaults?: LayoutBlock[]; // Standard für „Standard“-Knopf (sonst je Art)
+  sample?: Receipt; // Beispielbon für die Vorschau
 }) {
   const defs = BLOCK_DEFS[kind];
   const [blocks, setBlocks] = useState<LayoutBlock[]>(layout);
@@ -138,13 +154,13 @@ export default function LayoutEditor({
     [],
   );
   const doc = useMemo(
-    () => (kind === "bon" ? printDocument("Bon-Vorschau", receiptHtml(SAMPLE_RECEIPT, shop, blocks)) : printDocument("Z-Bericht-Vorschau", zReportHtml(zSample, shop, blocks))),
-    [kind, blocks, shop, zSample],
+    () => (kind === "bon" ? printDocument("Bon-Vorschau", receiptHtml(sample, shop, blocks)) : printDocument("Z-Bericht-Vorschau", zReportHtml(zSample, shop, blocks))),
+    [kind, blocks, shop, zSample, sample],
   );
   // Probedruck mit dem gerade bearbeiteten Layout (Bondrucker bzw. Druckdialog laut Einstellungen)
   const testPrint = () => {
     const s = { ...app.settings, shop };
-    void (kind === "bon" ? printReceipt(SAMPLE_RECEIPT, { ...s, receiptLayout: blocks }, 1) : printZ(zSample, { ...s, zLayout: blocks }));
+    void (kind === "bon" ? printReceipt(sample, { ...s, receiptLayout: blocks, serviceLayout: blocks }, 1) : printZ(zSample, { ...s, zLayout: blocks }));
   };
 
   const addable = Object.entries(defs).filter(([, d]) => !d.locked);
@@ -176,7 +192,7 @@ export default function LayoutEditor({
             className="btn"
             onClick={() => {
               if (confirm("Standard-Layout wiederherstellen? Eigene Änderungen gehen verloren.")) {
-                change(DEFAULT_LAYOUTS[kind].map((b) => ({ ...b })));
+                change((defaults ?? DEFAULT_LAYOUTS[kind]).map((b) => ({ ...b })));
                 setOpen(null);
               }
             }}

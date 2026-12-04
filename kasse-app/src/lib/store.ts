@@ -11,8 +11,12 @@ import {
   finalizeLines,
   lineFromArticle,
   lineTotal,
+  REGISTERS,
+  bonLabel,
   nextDay,
+  parseBonLabel,
   parseZSummary,
+  registerInfo,
   saleTotals,
   settle,
   toCsv,
@@ -20,6 +24,7 @@ import {
   type KasseArticle,
   type Payment,
   type Receipt,
+  type RegisterId,
   type SaleKind,
   type SaleLine,
   type ZSale,
@@ -185,7 +190,16 @@ type SaleRow = {
   cancelled_by: number | null;
   note: string | null;
   z_report_id: number | null;
+  register: RegisterId;
+  bon_no: number;
 };
+/** Verkauf mit den Nummern der verknüpften Bons und des Z-Berichts (innerhalb der Kasse) */
+type SaleDetailRow = SaleRow & { ref_no: number | null; cancelled_no: number | null; z_no: number | null };
+const SALE_DETAIL = `SELECT s.*,
+  (SELECT r.bon_no FROM sales r WHERE r.id = s.ref_sale_id) AS ref_no,
+  (SELECT c.bon_no FROM sales c WHERE c.id = s.cancelled_by) AS cancelled_no,
+  (SELECT z.z_no FROM z_reports z WHERE z.id = s.z_report_id) AS z_no
+  FROM sales s`;
 type ItemRow = {
   id: number;
   sale_id: number;
@@ -227,6 +241,7 @@ export type SaleInput = {
   given: number | null;
   cardAmount: number | null;
   note?: string | null;
+  register?: RegisterId; // Standard: Verkauf
 };
 
 export type SaleResult = { receipt: Receipt } | { error: string };
@@ -285,7 +300,9 @@ export async function completeSale(input: SaleInput): Promise<SaleResult> {
     discount: totals.discount,
     kind: "verkauf",
     refId: null,
+    refNo: null,
     note: input.note ?? null,
+    register: input.register ?? "verkauf",
   });
 }
 
@@ -299,16 +316,19 @@ async function insertSale(s: {
   change: number | null;
   discount: number;
   kind: SaleKind;
-  refId: number | null;
+  refId: number | null; // interne ID des Original-Bons
+  refNo: number | null; // dessen Bon-Nr.
   note: string | null;
+  register: RegisterId;
   extra?: Stmt[];
 }): Promise<SaleResult> {
   const createdAt = new Date().toISOString();
   const stmts: Stmt[] = [
     {
-      sql: `INSERT INTO sales (created_at, cashier, user_id, payment, total, card_amount, given, change, discount, kind, ref_sale_id, note)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      params: [createdAt, s.user.name, s.user.id, s.payment, s.total, s.card, s.given, s.change, s.discount, s.kind, s.refId, s.note],
+      // Bon-Nr. fortlaufend je Kasse (in derselben Transaktion vergeben)
+      sql: `INSERT INTO sales (created_at, cashier, user_id, payment, total, card_amount, given, change, discount, kind, ref_sale_id, note, register, bon_no)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(max(bon_no), 0) + 1 FROM sales WHERE register = ?))`,
+      params: [createdAt, s.user.name, s.user.id, s.payment, s.total, s.card, s.given, s.change, s.discount, s.kind, s.refId, s.note, s.register, s.register],
     },
     ...s.lines.map((l) => ({
       sql: "INSERT INTO sale_items (sale_id, article_id, ean, name, quantity, unit_price, deposit, vat_rate, discount, discount_pct) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -317,9 +337,12 @@ async function insertSale(s: {
     ...(s.extra ?? []).map((e) => ({ ...e, params: (e.params ?? []).map((p) => (p === "$SALE" ? ref(0) : p)) })),
   ];
   const [saleId] = await batch(stmts);
+  const [row] = await select<{ bon_no: number }>("SELECT bon_no FROM sales WHERE id = ?", [saleId]);
   return {
     receipt: {
-      no: saleId,
+      id: saleId,
+      no: row?.bon_no ?? saleId,
+      register: REGISTERS[s.register],
       createdAt,
       cashier: s.user.name,
       payment: s.payment,
@@ -328,40 +351,45 @@ async function insertSale(s: {
       lines: s.lines,
       zReportNo: null,
       kind: s.kind,
-      refNo: s.refId,
+      refNo: s.refNo,
+      refId: s.refId,
       cardAmount: s.card,
       note: s.note,
     },
   };
 }
 
-function toReceipt(s: SaleRow, items: ItemRow[]): Receipt {
+function toReceipt(s: SaleDetailRow, items: ItemRow[]): Receipt {
   return {
-    no: s.id,
+    id: s.id,
+    no: s.bon_no ?? s.id,
+    register: registerInfo(s.register),
     createdAt: s.created_at,
     cashier: s.cashier,
     payment: s.payment,
     given: s.given,
     change: s.change,
     lines: items.map(toLine),
-    zReportNo: s.z_report_id,
+    zReportNo: s.z_no ?? s.z_report_id,
     kind: s.kind,
-    refNo: s.ref_sale_id,
+    refNo: s.ref_no,
+    refId: s.ref_sale_id,
     cardAmount: s.card_amount,
-    cancelledBy: s.cancelled_by,
+    cancelledBy: s.cancelled_no,
+    cancelledById: s.cancelled_by,
     note: s.note,
   };
 }
 
 export async function getReceipt(id: number): Promise<Receipt | null> {
-  const [s] = await select<SaleRow>("SELECT * FROM sales WHERE id = ?", [id]);
+  const [s] = await select<SaleDetailRow>(`${SALE_DETAIL} WHERE s.id = ?`, [id]);
   if (!s) return null;
   const items = await select<ItemRow>("SELECT * FROM sale_items WHERE sale_id = ? ORDER BY id", [id]);
   return toReceipt(s, items);
 }
 
-export async function lastReceipt(): Promise<Receipt | null> {
-  const [s] = await select<{ id: number }>("SELECT id FROM sales ORDER BY id DESC LIMIT 1");
+export async function lastReceipt(register: RegisterId = "verkauf"): Promise<Receipt | null> {
+  const [s] = await select<{ id: number }>("SELECT id FROM sales WHERE register = ? ORDER BY id DESC LIMIT 1", [register]);
   return s ? getReceipt(s.id) : null;
 }
 
@@ -373,6 +401,7 @@ export type SaleFilter = {
   kind?: SaleKind | "";
   status?: "offen" | "abgeschlossen" | "";
   q?: string; // Bon-Nr. oder Artikelname
+  register?: RegisterId | "";
 };
 
 function saleWhere(f: SaleFilter): { sql: string; params: Param[] } {
@@ -398,13 +427,18 @@ function saleWhere(f: SaleFilter): { sql: string; params: Param[] } {
     where.push("s.kind = ?");
     params.push(f.kind);
   }
+  if (f.register) {
+    where.push("s.register = ?");
+    params.push(f.register);
+  }
   if (f.status === "offen") where.push("s.z_report_id IS NULL");
   if (f.status === "abgeschlossen") where.push("s.z_report_id IS NOT NULL");
   const q = (f.q ?? "").trim();
   if (q) {
-    if (/^\d+$/.test(q)) {
-      where.push("(s.id = ? OR EXISTS (SELECT 1 FROM sale_items i WHERE i.sale_id = s.id AND i.ean = ?))");
-      params.push(Number(q), q);
+    const bon = parseBonLabel(q);
+    if (bon) {
+      where.push(`((s.bon_no = ?${bon.register ? " AND s.register = ?" : ""}) OR EXISTS (SELECT 1 FROM sale_items i WHERE i.sale_id = s.id AND i.ean = ?))`);
+      params.push(bon.no, ...(bon.register ? [bon.register] : []), q.trim());
     } else {
       where.push("EXISTS (SELECT 1 FROM sale_items i WHERE i.sale_id = s.id AND i.name LIKE ? ESCAPE '\\')");
       params.push(likeTerm(q));
@@ -413,13 +447,16 @@ function saleWhere(f: SaleFilter): { sql: string; params: Param[] } {
   return { sql: where.length ? `WHERE ${where.join(" AND ")}` : "", params };
 }
 
-export type SaleListRow = SaleRow & { item_count: number };
+export type SaleListRow = SaleDetailRow & { item_count: number };
 
 export async function listSales(f: SaleFilter = {}, limit = 50, offset = 0) {
   const w = saleWhere(f);
   const [c] = await select<{ n: number; sum: number }>(`SELECT count(*) AS n, COALESCE(sum(s.total), 0) AS sum FROM sales s ${w.sql}`, w.params);
   const rows = await select<SaleListRow>(
-    `SELECT s.*, COALESCE((SELECT sum(quantity) FROM sale_items i WHERE i.sale_id = s.id AND NOT (i.unit_price = 0 AND i.deposit < 0)), 0) AS item_count
+    `SELECT s.*, COALESCE((SELECT sum(quantity) FROM sale_items i WHERE i.sale_id = s.id AND NOT (i.unit_price = 0 AND i.deposit < 0)), 0) AS item_count,
+       (SELECT r.bon_no FROM sales r WHERE r.id = s.ref_sale_id) AS ref_no,
+       (SELECT c.bon_no FROM sales c WHERE c.id = s.cancelled_by) AS cancelled_no,
+       (SELECT z.z_no FROM z_reports z WHERE z.id = s.z_report_id) AS z_no
      FROM sales s ${w.sql} ORDER BY s.id DESC LIMIT ? OFFSET ?`,
     [...w.params, limit, offset],
   );
@@ -443,6 +480,7 @@ async function salesWithItems(where: string, params: Param[]): Promise<{ sales: 
 
 const toZSale = (s: SaleRow, items: ItemRow[]): ZSale => ({
   id: s.id,
+  no: s.bon_no ?? s.id,
   createdAt: s.created_at,
   cashier: s.cashier,
   payment: s.payment,
@@ -451,17 +489,17 @@ const toZSale = (s: SaleRow, items: ItemRow[]): ZSale => ({
   cardAmount: s.card_amount,
 });
 
-export async function salesInRange(from: string, to: string): Promise<ZSale[]> {
-  const w = saleWhere({ from, to });
+export async function salesInRange(from: string, to: string, register: RegisterId | "" = ""): Promise<ZSale[]> {
+  const w = saleWhere({ from, to, register });
   const { sales, items } = await salesWithItems(w.sql, w.params);
   return sales.map((s) => toZSale(s, items.get(s.id) ?? []));
 }
 
 /**
- * Einzelnen Bon löschen (nur Administrator; für Testdaten). Die folgenden Bons rücken nach,
+ * Einzelnen Bon löschen (nur Administrator; für Testdaten). Die folgenden Bons derselben Kasse rücken nach,
  * damit die Bon-Nummern lückenlos bleiben (z. B. 1, 2, 3 → Bon 2 löschen → 1, 2).
  */
-export function deleteSaleStatements(id: number): Stmt[] {
+export function deleteSaleStatements(id: number, register: RegisterId, bonNo: number): Stmt[] {
   return [
     // Fremdschlüssel erst am Ende der Transaktion prüfen (Nummern werden kurz verschoben)
     { sql: "PRAGMA defer_foreign_keys = ON" },
@@ -476,11 +514,16 @@ export function deleteSaleStatements(id: number): Stmt[] {
     { sql: "UPDATE sales SET ref_sale_id = ref_sale_id - 1 WHERE ref_sale_id > ?", params: [id] },
     { sql: "UPDATE sales SET cancelled_by = cancelled_by - 1 WHERE cancelled_by > ?", params: [id] },
     { sql: "UPDATE sqlite_sequence SET seq = (SELECT COALESCE(max(id), 0) FROM sales) WHERE name = 'sales'" },
+    // Bon-Nummern der Kasse nachrücken (ebenfalls über negative Zahlen)
+    { sql: "UPDATE sales SET bon_no = -(bon_no - 1) WHERE register = ? AND bon_no > ?", params: [register, bonNo] },
+    { sql: "UPDATE sales SET bon_no = -bon_no WHERE register = ? AND bon_no < 0", params: [register] },
   ];
 }
 
 export async function deleteSale(id: number) {
-  await batch(deleteSaleStatements(id));
+  const [s] = await select<{ register: RegisterId; bon_no: number }>("SELECT register, bon_no FROM sales WHERE id = ?", [id]);
+  if (!s) return;
+  await batch(deleteSaleStatements(id, s.register, s.bon_no));
 }
 
 /** Alle Verkäufe löschen; Bon-Nummern (und ggf. Z-Nummern) beginnen danach wieder bei 1. */
@@ -539,7 +582,7 @@ export async function createRefund(input: {
   if (!data) return { error: "Bon nicht gefunden." };
   const { receipt } = data;
   if (receipt.kind !== "verkauf") return { error: "Stornos und Retouren können nicht erneut storniert werden." };
-  if (receipt.cancelledBy) return { error: `Dieser Bon wurde bereits mit Bon-Nr. ${receipt.cancelledBy} storniert.` };
+  if (receipt.cancelledBy) return { error: `Dieser Bon wurde bereits mit Bon-Nr. ${bonLabel(receipt.cancelledBy, receipt.register)} storniert.` };
   const all = input.quantities === "alle";
   if (all && data.lines.some((l) => l.returnable < l.quantity)) return { error: "Aus diesem Bon wurden schon Artikel zurückgenommen. Bitte „Retoure“ für den Rest nutzen." };
   const lines: SaleLine[] = [];
@@ -573,9 +616,11 @@ export async function createRefund(input: {
     change: pay.change,
     discount: totals.discount,
     kind,
-    refId: receipt.no,
+    refId: receipt.id!,
+    refNo: receipt.no,
     note: input.note ?? null,
-    extra: all ? [{ sql: "UPDATE sales SET cancelled_by = ? WHERE id = ?", params: ["$SALE", receipt.no] }] : [],
+    register: receipt.register?.id ?? "verkauf",
+    extra: all ? [{ sql: "UPDATE sales SET cancelled_by = ? WHERE id = ?", params: ["$SALE", receipt.id!] }] : [],
   });
 }
 
@@ -629,7 +674,27 @@ export async function deleteCashMovement(id: number) {
   await batch([{ sql: "DELETE FROM cash_movements WHERE id = ? AND z_report_id IS NULL", params: [id] }]);
 }
 
-/** Offener Kassenbestand seit dem letzten Z-Bericht */
+/** Beginn des offenen Zeitraums der Verkaufskasse (Ende des letzten Z-Berichts) */
+async function lastZEnd(register: RegisterId): Promise<string | null> {
+  const [last] = await select<{ period_to: string }>("SELECT period_to FROM z_reports WHERE register = ? ORDER BY id DESC LIMIT 1", [register]);
+  return last?.period_to ?? null;
+}
+
+/** Bar-Einnahmen der anderen Kassen, die seit dem letzten Z-Bericht der Verkaufskasse in dieselbe Schublade gingen */
+async function otherCash(): Promise<{ label: string; amount: number }[]> {
+  const since = await lastZEnd("verkauf");
+  const rows = await select<{ register: RegisterId; cash: number }>(
+    `SELECT register, COALESCE(sum(total - card_amount), 0) AS cash FROM sales
+     WHERE register <> 'verkauf' ${since ? "AND created_at > ?" : ""} GROUP BY register`,
+    since ? [since] : [],
+  );
+  return rows.filter((r) => r.cash !== 0).map((r) => ({ label: registerInfo(r.register).label, amount: r.cash }));
+}
+
+/**
+ * Offener Kassenbestand seit dem letzten Z-Bericht. Die Schublade ist gemeinsam: Kassenbuch und Bestand laufen
+ * über die Verkaufskasse, Bar-Einnahmen der Augenbrauen-Kasse werden als eigene Zeile mitgezählt.
+ */
 export async function openCash() {
   const [m] = await select<{ opening: number; deposits: number; withdrawals: number; n: number }>(
     `SELECT COALESCE(sum(CASE WHEN kind = 'anfang' THEN amount END), 0) AS opening,
@@ -638,72 +703,71 @@ export async function openCash() {
             count(CASE WHEN kind = 'anfang' THEN 1 END) AS n
      FROM cash_movements WHERE z_report_id IS NULL`,
   );
-  const [s] = await select<{ cash: number }>("SELECT COALESCE(sum(total - card_amount), 0) AS cash FROM sales WHERE z_report_id IS NULL");
-  const expected = m.opening + s.cash + m.deposits - m.withdrawals;
-  return { opening: m.opening, deposits: m.deposits, withdrawals: m.withdrawals, cashSales: s.cash, expected, hasOpening: m.n > 0 };
+  const [s] = await select<{ cash: number }>("SELECT COALESCE(sum(total - card_amount), 0) AS cash FROM sales WHERE z_report_id IS NULL AND register = 'verkauf'");
+  const other = await otherCash();
+  const otherSum = other.reduce((a, o) => a + o.amount, 0);
+  const expected = m.opening + s.cash + otherSum + m.deposits - m.withdrawals;
+  return { opening: m.opening, deposits: m.deposits, withdrawals: m.withdrawals, cashSales: s.cash, other, expected, hasOpening: m.n > 0 };
 }
 
-// ---------------------------------------------------------------- Z-Bericht
+// ---------------------------------------------------------------- Z-Bericht (je Kasse)
 
-export async function openSales(): Promise<ZSale[]> {
-  const { sales, items } = await salesWithItems("WHERE s.z_report_id IS NULL", []);
+export async function openSales(register: RegisterId = "verkauf"): Promise<ZSale[]> {
+  const { sales, items } = await salesWithItems("WHERE s.z_report_id IS NULL AND s.register = ?", [register]);
   return sales.map((s) => toZSale(s, items.get(s.id) ?? []));
 }
 
-export async function openPeriodStart(open: ZSale[]): Promise<string | null> {
-  const [last] = await select<{ period_to: string }>("SELECT period_to FROM z_reports ORDER BY id DESC LIMIT 1");
-  const [mov] = await select<{ t: string | null }>("SELECT min(created_at) AS t FROM cash_movements WHERE z_report_id IS NULL");
+export async function openPeriodStart(open: ZSale[], register: RegisterId = "verkauf"): Promise<string | null> {
+  const last = await lastZEnd(register);
+  const [mov] = register === "verkauf" ? await select<{ t: string | null }>("SELECT min(created_at) AS t FROM cash_movements WHERE z_report_id IS NULL") : [{ t: null }];
   const first = [open[0]?.createdAt, mov?.t].filter(Boolean).sort()[0] ?? null;
-  return last?.period_to ?? first;
+  return last ?? first;
 }
 
-export async function xPreview(createdBy: string, counted: number | null = null): Promise<ZSummary> {
-  const open = await openSales();
+async function zMeta(register: RegisterId, counted: number | null) {
+  if (register !== "verkauf") return { register: REGISTERS[register] };
   const cash = await openCash();
+  return { register: REGISTERS[register], cash: { opening: cash.opening, deposits: cash.deposits, withdrawals: cash.withdrawals, counted, other: cash.other } };
+}
+
+export async function xPreview(createdBy: string, counted: number | null = null, register: RegisterId = "verkauf"): Promise<ZSummary> {
+  const open = await openSales(register);
   const now = new Date().toISOString();
   return buildZSummary(open, {
     zNo: null,
     createdAt: now,
     createdBy,
-    periodFrom: await openPeriodStart(open),
+    periodFrom: await openPeriodStart(open, register),
     periodTo: now,
-    cash: { opening: cash.opening, deposits: cash.deposits, withdrawals: cash.withdrawals, counted },
+    ...(await zMeta(register, counted)),
   });
 }
 
-/** Erstellt den Z-Bericht und schließt alle offenen Verkäufe und Kassenbuchungen ab. */
-export async function createZReport(createdBy: string, counted: number | null): Promise<{ id: number } | { error: string }> {
-  const open = await openSales();
-  const cash = await openCash();
-  const movements = await listCashMovements(true);
-  if (!open.length && !movements.length) return { error: "Es gibt keine offenen Verkäufe oder Kassenbuchungen seit dem letzten Z-Bericht." };
-  const [next] = await select<{ n: number }>("SELECT COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'z_reports'), 0) + 1 AS n");
+/** Erstellt den Z-Bericht einer Kasse und schließt ihre offenen Verkäufe ab (Verkauf: auch die Kassenbuchungen). */
+export async function createZReport(createdBy: string, counted: number | null, register: RegisterId = "verkauf"): Promise<{ id: number; zNo: number } | { error: string }> {
+  const open = await openSales(register);
+  const movements = register === "verkauf" ? await listCashMovements(true) : [];
+  if (!open.length && !movements.length) return { error: `Es gibt keine offenen Verkäufe${register === "verkauf" ? " oder Kassenbuchungen" : ""} seit dem letzten Z-Bericht.` };
+  const [next] = await select<{ n: number }>("SELECT COALESCE(max(z_no), 0) + 1 AS n FROM z_reports WHERE register = ?", [register]);
   const now = new Date().toISOString();
-  const periodFrom = await openPeriodStart(open);
-  const summary = buildZSummary(open, {
-    zNo: next.n,
-    createdAt: now,
-    createdBy,
-    periodFrom,
-    periodTo: now,
-    cash: { opening: cash.opening, deposits: cash.deposits, withdrawals: cash.withdrawals, counted },
-  });
+  const periodFrom = await openPeriodStart(open, register);
+  const summary = buildZSummary(open, { zNo: next.n, createdAt: now, createdBy, periodFrom, periodTo: now, ...(await zMeta(register, counted)) });
   const ids = open.map((s) => s.id);
   const [zId] = await batch([
     {
-      sql: "INSERT INTO z_reports (id, created_at, created_by, period_from, period_to, summary) VALUES (?, ?, ?, ?, ?, ?)",
-      params: [next.n, now, createdBy, periodFrom, now, JSON.stringify(summary)],
+      sql: "INSERT INTO z_reports (created_at, created_by, period_from, period_to, summary, register, z_no) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      params: [now, createdBy, periodFrom, now, JSON.stringify(summary), register, next.n],
     },
     ...(ids.length ? [{ sql: `UPDATE sales SET z_report_id = ? WHERE id IN (${inList(ids.length)})`, params: [ref(0), ...ids] }] : []),
-    { sql: "UPDATE cash_movements SET z_report_id = ? WHERE z_report_id IS NULL", params: [ref(0)] },
+    ...(register === "verkauf" ? [{ sql: "UPDATE cash_movements SET z_report_id = ? WHERE z_report_id IS NULL", params: [ref(0)] }] : []),
   ]);
-  return { id: zId };
+  return { id: zId, zNo: next.n };
 }
 
-export type ZRow = { id: number; created_at: string; created_by: string | null; period_from: string | null; period_to: string; summary: string };
+export type ZRow = { id: number; created_at: string; created_by: string | null; period_from: string | null; period_to: string; summary: string; register: RegisterId; z_no: number };
 
-export async function listZReports() {
-  return select<ZRow>("SELECT * FROM z_reports ORDER BY id DESC");
+export async function listZReports(register: RegisterId | "" = "") {
+  return register ? select<ZRow>("SELECT * FROM z_reports WHERE register = ? ORDER BY id DESC", [register]) : select<ZRow>("SELECT * FROM z_reports ORDER BY id DESC");
 }
 
 export async function getZReport(id: number): Promise<ZSummary | null> {
@@ -727,17 +791,22 @@ export async function exportSalesCsv(f: SaleFilter, perItem: boolean) {
   const w = saleWhere(f);
   const { sales, items } = await salesWithItems(w.sql, w.params);
   const date = (iso: string) => new Date(iso).toLocaleString("de-DE", { timeZone: "Europe/Berlin" });
+  const byId = new Map(sales.map((x) => [x.id, x.bon_no]));
+  const zNo = new Map((await select<{ id: number; z_no: number }>("SELECT id, z_no FROM z_reports")).map((z) => [z.id, z.z_no]));
   if (!perItem) {
     return toCsv([
-      ["Bon-Nr.", "Datum", "Kassierer", "Art", "Bezug", "Zahlart", "Summe", "davon Karte", "Rabatt", "Z-Bericht"],
-      ...sales.map((s) => [s.id, date(s.created_at), s.cashier, s.kind, s.ref_sale_id ?? "", s.payment, centsCsv(s.total), centsCsv(s.card_amount), centsCsv(s.discount), s.z_report_id ?? ""]),
+      ["Kasse", "Bon-Nr.", "Datum", "Kassierer", "Art", "Bezug", "Zahlart", "Summe", "davon Karte", "Rabatt", "Z-Bericht"],
+      ...sales.map((s) => {
+        const r = registerInfo(s.register);
+        return [r.label, bonLabel(s.bon_no, r), date(s.created_at), s.cashier, s.kind, s.ref_sale_id ? bonLabel(byId.get(s.ref_sale_id) ?? s.ref_sale_id, r) : "", s.payment, centsCsv(s.total), centsCsv(s.card_amount), centsCsv(s.discount), zNo.get(s.z_report_id ?? -1) ?? ""];
+      }),
     ]);
   }
-  const rows: (string | number)[][] = [["Bon-Nr.", "Datum", "Kassierer", "Art", "EAN", "Artikel", "Menge", "Einzelpreis", "Pfand", "Rabatt", "MwSt %", "Summe"]];
+  const rows: (string | number)[][] = [["Kasse", "Bon-Nr.", "Datum", "Kassierer", "Art", "EAN", "Artikel", "Menge", "Einzelpreis", "Pfand", "Rabatt", "MwSt %", "Summe"]];
   for (const s of sales) {
     for (const i of items.get(s.id) ?? []) {
       const l = toLine(i);
-      rows.push([s.id, date(s.created_at), s.cashier, s.kind, i.ean ?? "", i.name, i.quantity, centsCsv(i.unit_price), centsCsv(i.deposit), centsCsv(i.discount), i.vat_rate, centsCsv(lineTotal(l))]);
+      rows.push([registerInfo(s.register).label, bonLabel(s.bon_no, registerInfo(s.register)), date(s.created_at), s.cashier, s.kind, i.ean ?? "", i.name, i.quantity, centsCsv(i.unit_price), centsCsv(i.deposit), centsCsv(i.discount), i.vat_rate, centsCsv(lineTotal(l))]);
     }
   }
   return toCsv(rows);
@@ -745,12 +814,13 @@ export async function exportSalesCsv(f: SaleFilter, perItem: boolean) {
 
 export async function exportZCsv() {
   const list = await listZReports();
-  const rows: (string | number)[][] = [["Z-Nr.", "Erstellt", "Von", "Bis", "Bons", "Umsatz", "Bar", "Karte", "Pfand", "Stornos", "Rabatte", "Soll-Bestand", "Gezählt", "Differenz"]];
+  const rows: (string | number)[][] = [["Kasse", "Z-Nr.", "Erstellt", "Von", "Bis", "Bons", "Umsatz", "Bar", "Karte", "Pfand", "Stornos", "Rabatte", "Soll-Bestand", "Gezählt", "Differenz"]];
   for (const r of list) {
     const z = parseZSummary(r.summary);
     if (!z) continue;
     rows.push([
-      r.id,
+      registerInfo(r.register).label,
+      r.z_no ?? r.id,
       r.created_at,
       r.period_from ?? "",
       r.period_to,
@@ -780,8 +850,8 @@ const BACKUP_TABLES: Record<string, string[]> = {
   settings: ["key", "value"],
   users: ["id", "name", "pin_hash", "role", "active", "created_at"],
   articles: ["id", "ean", "name", "brand", "price", "deposit", "vat_rate", "active", "image"],
-  z_reports: ["id", "created_at", "created_by", "period_from", "period_to", "summary"],
-  sales: ["id", "created_at", "cashier", "user_id", "payment", "total", "card_amount", "given", "change", "discount", "kind", "ref_sale_id", "cancelled_by", "note", "z_report_id"],
+  z_reports: ["id", "created_at", "created_by", "period_from", "period_to", "summary", "register", "z_no"],
+  sales: ["id", "created_at", "cashier", "user_id", "payment", "total", "card_amount", "given", "change", "discount", "kind", "ref_sale_id", "cancelled_by", "note", "z_report_id", "register", "bon_no"],
   sale_items: ["id", "sale_id", "article_id", "ean", "name", "quantity", "unit_price", "deposit", "vat_rate", "discount", "discount_pct"],
   cash_movements: ["id", "created_at", "cashier", "kind", "amount", "note", "z_report_id"],
   parked_sales: ["id", "created_at", "cashier", "note", "data"],
@@ -820,6 +890,8 @@ export async function restoreBackup(json: string) {
       });
     }
   }
+  // Sicherungen vor 0.9: Nummern innerhalb der Kasse = bisherige Nummern
+  stmts.push({ sql: "UPDATE sales SET bon_no = id WHERE bon_no IS NULL" }, { sql: "UPDATE z_reports SET z_no = id WHERE z_no IS NULL" });
   for (const t of ["users", "z_reports", "sales", "sale_items", "cash_movements", "parked_sales"]) {
     stmts.push({ sql: `INSERT INTO sqlite_sequence (name, seq) SELECT '${t}', COALESCE(max(id), 0) FROM ${t}` });
   }

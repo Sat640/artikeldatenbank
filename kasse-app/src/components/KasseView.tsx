@@ -16,6 +16,7 @@ import {
   Receipt as ReceiptIcon,
   Recycle,
   RefreshCw,
+  Scissors,
   Search,
   Settings,
   ShoppingCart,
@@ -27,7 +28,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   MAX_QUANTITY,
   PAYMENT_LABEL,
+  REGISTERS,
   addToCart,
+  bonLabel,
   amountFromInput,
   centsInputText,
   fmtCents,
@@ -42,6 +45,7 @@ import {
   type KasseArticle,
   type Payment,
   type Receipt,
+  type RegisterId,
 } from "@shared/kasse";
 import { useApp } from "../lib/app";
 import { drawerFor, openDrawer, printReceipt } from "../lib/print";
@@ -51,6 +55,8 @@ import { beep, keepFocus, useToast } from "../ui/ui";
 import { DiscountDialog, FreeItemDialog, LeergutDialog, ParkedDialog, PriceDialog } from "./KasseDialogs";
 import Numpad, { type PadKey } from "./Numpad";
 import SearchDialog from "./SearchDialog";
+import ServiceGrid from "./ServiceGrid";
+import { SERVICE_VAT, type Service } from "../lib/settings";
 
 type Mode = "sale" | "pay" | "done";
 type Dialog = "rabatt" | "bonrabatt" | "preis" | "frei" | "leergut" | "parked" | "suche" | null;
@@ -87,10 +93,11 @@ function ActionButton({ icon: Icon, label, kbd, onClick, disabled, title, badge 
   );
 }
 
-export default function KasseView({ active }: { active: boolean }) {
+export default function KasseView({ active, register = "verkauf", onRegister }: { active: boolean; register?: RegisterId; onRegister?: (r: RegisterId) => void }) {
   const app = useApp();
   const toast = useToast();
   const s = app.settings;
+  const svc = register !== "verkauf"; // Augenbrauen: nur Service-Buttons, kein Scannen
   const now = useNow();
   const [mode, setMode] = useState<Mode>("sale");
   const [lines, setLines] = useState<CartLine[]>([]);
@@ -254,6 +261,7 @@ export default function KasseView({ active }: { active: boolean }) {
     try {
       const r = await completeSale({
         user: { id: app.user.id, name: app.user.name },
+        register,
         lines,
         cartDiscount,
         payment: payout ? (payment === "karte" ? "karte" : "bar") : payment,
@@ -298,6 +306,10 @@ export default function KasseView({ active }: { active: boolean }) {
     if (!code) {
       if (lines.length) setMsg({ type: "info", text: "Zum Bezahlen BAR oder KARTE drücken." });
       return;
+    }
+    if (svc) {
+      setInput("");
+      return setMsg({ type: "err", text: "In der Augenbrauen-Kasse wird nichts gescannt – bitte einen Service-Button antippen." });
     }
     if (code.includes(",")) return setMsg({ type: "err", text: "Für einen Betrag ohne Artikel „Freier Artikel“ nutzen. Für Artikel bitte die EAN eingeben." });
     setInput("");
@@ -358,14 +370,14 @@ export default function KasseView({ active }: { active: boolean }) {
     if (!active || dialog) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const map: Record<string, () => void> = {
-        F2: () => mode !== "pay" && setDialog("suche"),
-        F3: () => can("freierArtikel") && setDialog("frei"),
-        F4: () => mode === "sale" && lines.length && parkNow(),
+        F2: () => !svc && mode !== "pay" && setDialog("suche"),
+        F3: () => !svc && can("freierArtikel") && setDialog("frei"),
+        F4: () => !svc && mode === "sale" && lines.length && parkNow(),
         F5: () => startPay("bar"),
         F6: () => s.cardEnabled && startPay("karte"),
-        F7: () => can("leergut") && setDialog("leergut"),
-        F8: () => mode === "sale" && target !== null && can("rabatt") && setDialog("rabatt"),
-        F9: () => mode === "sale" && lines.length && can("rabatt") && setDialog("bonrabatt"),
+        F7: () => !svc && can("leergut") && setDialog("leergut"),
+        F8: () => !svc && mode === "sale" && target !== null && can("rabatt") && setDialog("rabatt"),
+        F9: () => !svc && mode === "sale" && lines.length && can("rabatt") && setDialog("bonrabatt"),
       };
       if (map[e.key]) {
         e.preventDefault();
@@ -381,7 +393,37 @@ export default function KasseView({ active }: { active: boolean }) {
 
   // ---------------------------------------------------------------- Ansicht
 
-  const inputLabel = mode === "pay" ? (payout ? "Auszahlung" : payment === "karte" ? "Kartenzahlung" : "Gegeben bar (€)") : "Eingabe / EAN";
+  const inputLabel = mode === "pay" ? (payout ? "Auszahlung" : payment === "karte" ? "Kartenzahlung" : "Gegeben bar (€)") : svc ? "Eingabe" : "Eingabe / EAN";
+
+  const printLast = async () => {
+    const r = await lastReceipt(register);
+    if (r) void printReceipt(r, s, 1);
+    else toast("info", "Es gibt noch keinen Bon.");
+  };
+
+  /** Service-Button der Augenbrauen-Kasse: gleicher Service erhöht die Menge */
+  const addService = (x: Service) => {
+    const qty = multiplier ?? 1;
+    const base = mode === "done" ? [] : lines;
+    if (mode === "done") {
+      setCartDiscount(null);
+      setReceipt(null);
+      setPrintAsked(false);
+    }
+    const i = base.findIndex((l) => l.free && l.articleId === null && l.name === x.name && l.unitPrice === x.price && !l.discountRule);
+    const next: CartLine[] =
+      i >= 0
+        ? base.map((l, j) => (j === i ? { ...l, quantity: Math.min(MAX_QUANTITY, l.quantity + qty) } : l))
+        : [...base, { articleId: null, ean: null, name: x.name, quantity: qty, unitPrice: x.price, deposit: 0, vatRate: SERVICE_VAT, free: true, discountRule: null }];
+    setMode("sale");
+    setPayment("bar");
+    setLines(next);
+    setSelected(null);
+    setMultiplier(null);
+    setMsg({ type: "ok", text: `${qty > 1 ? `${qty} × ` : ""}${x.name} – ${fmtCents(x.price)}` });
+    sound(true);
+    focusInput();
+  };
   const modalBase = target !== null && final[target] ? lineGoods(final[target]) : 0;
 
   return (
@@ -390,7 +432,17 @@ export default function KasseView({ active }: { active: boolean }) {
         {/* ---------- links: Funktionen, Schnelltasten, Bezahlen, Bon ---------- */}
         <div className="flex min-h-0 flex-col">
           <div className="min-h-0 flex-1 overflow-y-auto p-4">
-            {mode === "sale" && (
+            {mode === "sale" && svc && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap gap-2" aria-label="Kassenfunktionen">
+                  <ActionButton icon={Banknote} label="Schublade" onClick={() => void openDrawer(s)} disabled={!can("kassenbuch")} title="Kassenschublade öffnen" />
+                  <ActionButton icon={Printer} label="Letzter Bon" onClick={printLast} />
+                </div>
+                <ServiceGrid services={s.services} canEdit={isAdmin} onPick={addService} onSave={(list) => app.save({ services: JSON.stringify(list) })} />
+              </div>
+            )}
+
+            {mode === "sale" && !svc && (
               <div className="space-y-3">
                 <div className="flex flex-wrap gap-2" aria-label="Kassenfunktionen">
                   <ActionButton icon={Search} label="Suchen" kbd="F2" onClick={() => setDialog("suche")} />
@@ -402,15 +454,7 @@ export default function KasseView({ active }: { active: boolean }) {
                   <ActionButton icon={PauseCircle} label="Parken" kbd="F4" onClick={() => mode === "sale" && parkNow()} disabled={!lines.length || mode !== "sale"} />
                   <ActionButton icon={Archive} label="Geparkt" onClick={() => setDialog("parked")} badge={parkedCount} disabled={!parkedCount} />
                   <ActionButton icon={Banknote} label="Schublade" onClick={() => void openDrawer(s)} disabled={!can("kassenbuch")} title="Kassenschublade öffnen" />
-                  <ActionButton
-                    icon={Printer}
-                    label="Letzter Bon"
-                    onClick={async () => {
-                      const r = await lastReceipt();
-                      if (r) void printReceipt(r, s, 1);
-                      else toast("info", "Es gibt noch keinen Bon.");
-                    }}
-                  />
+                  <ActionButton icon={Printer} label="Letzter Bon" onClick={printLast} />
                 </div>
 
                   <>
@@ -599,7 +643,7 @@ export default function KasseView({ active }: { active: boolean }) {
                     <CheckCircle2 size={32} />
                   </span>
                   <div>
-                    <div className="text-xl font-semibold text-slate-900">Bon-Nr. {receipt.no} abgeschlossen</div>
+                    <div className="text-xl font-semibold text-slate-900">Bon-Nr. {bonLabel(receipt.no, receipt.register)} abgeschlossen</div>
                     <div className="text-sm text-gray-500">
                       {PAYMENT_LABEL[receipt.payment]} · {fmtCents(saleTotals(receipt.lines).total)}
                     </div>
@@ -665,7 +709,7 @@ export default function KasseView({ active }: { active: boolean }) {
                       Automatisch zurück zum Verkauf in {returnLeft} s
                     </p>
                   ) : (
-                    <p className="text-xs text-gray-500">Oder einfach den nächsten Artikel scannen bzw. eine Schnelltaste drücken.</p>
+                    <p className="text-xs text-gray-500">{svc ? "Oder einfach den nächsten Service antippen." : "Oder einfach den nächsten Artikel scannen bzw. eine Schnelltaste drücken."}</p>
                   )}
                 </div>
               </div>
@@ -677,6 +721,23 @@ export default function KasseView({ active }: { active: boolean }) {
             <button type="button" className="btn border-ink-line bg-ink-soft px-4 text-white hover:bg-ink-line" onClick={app.goHome} title="Zur Startseite (mit PIN)">
               <House size={17} /> Home
             </button>
+            {onRegister && (
+              <div className="inline-flex rounded-lg border border-ink-line bg-ink-soft p-0.5" role="radiogroup" aria-label="Kasse wechseln">
+                {(Object.keys(REGISTERS) as RegisterId[]).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    role="radio"
+                    aria-checked={register === r}
+                    onMouseDown={keepFocus}
+                    onClick={() => onRegister(r)}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-semibold transition ${register === r ? "bg-white text-slate-900 shadow-sm" : "text-white hover:bg-ink-line"}`}
+                  >
+                    {r === "verkauf" ? <ShoppingCart size={15} /> : <Scissors size={15} />} {REGISTERS[r].label}
+                  </button>
+                ))}
+              </div>
+            )}
             <span className="ml-2 text-xs">Kassierer</span>
             <span className="font-semibold text-white">{app.user.name}</span>
             <button type="button" className="btn btn-sm border-ink-line bg-ink-soft text-white hover:bg-ink-line" onClick={app.lock} title="Kasse sperren (F12)">
@@ -709,7 +770,7 @@ export default function KasseView({ active }: { active: boolean }) {
             ) : lines.length === 0 ? (
               <div className="flex flex-col items-center px-6 py-10 text-center text-sm text-gray-500">
                 <ShoppingCart size={28} className="mb-2 text-gray-300" />
-                Artikel scannen, EAN eintippen oder Schnelltaste drücken.
+                {svc ? "Service-Button antippen." : "Artikel scannen, EAN eintippen oder Schnelltaste drücken."}
               </div>
             ) : (
               <ul className="divide-y divide-gray-100">
@@ -745,7 +806,7 @@ export default function KasseView({ active }: { active: boolean }) {
                           <button type="button" onMouseDown={keepFocus} className="btn btn-sm" onClick={() => changeQty(i, l.quantity + 1)} aria-label="Menge erhöhen">
                             <Plus size={14} />
                           </button>
-                          {can("rabatt") && !leergut && (
+                          {can("rabatt") && !leergut && !svc && (
                             <button type="button" onMouseDown={keepFocus} className="btn btn-sm" onClick={() => setDialog("rabatt")}>
                               <BadgePercent size={14} /> Rabatt
                             </button>
@@ -812,7 +873,7 @@ export default function KasseView({ active }: { active: boolean }) {
                 autoComplete="off"
                 autoFocus
                 aria-label="Eingabe"
-                placeholder={mode === "pay" && payment !== "karte" ? "0,00" : "EAN"}
+                placeholder={mode === "pay" && payment !== "karte" ? "0,00" : svc ? "" : "EAN"}
               />
               <div className={`mt-0.5 min-h-5 truncate text-sm ${msg?.type === "err" ? "text-red-600" : msg?.type === "ok" ? "text-green-600" : "text-gray-600"}`} role="status">
                 {msg?.text}

@@ -21,6 +21,7 @@ const SCHEMA: &str = include_str!("../schema.sql");
 const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0001_kassensystem.sql"),
     include_str!("../migrations/0002_artikelfotos.sql"),
+    include_str!("../migrations/0003_getrennte_kassen.sql"),
 ];
 
 struct Db(Mutex<Connection>);
@@ -260,6 +261,10 @@ mod tests {
         assert_eq!(n[0]["n"], json!(1));
         let v: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
         assert_eq!(v, MIGRATIONS.len() as i64);
+        // alte Bons gehören zur Verkaufskasse und behalten ihre Nummer (0.9)
+        let k = select_rows(&conn, "SELECT register, bon_no FROM sales WHERE id = 1", &[]).unwrap();
+        assert_eq!(k[0]["register"], json!("verkauf"));
+        assert_eq!(k[0]["bon_no"], json!(1));
         // Artikel haben eine Foto-Spalte (0.8)
         conn.execute_batch("INSERT INTO articles (id, name, price, vat_rate, image) VALUES (1, 'Cola', 129, 19, 'https://x/y.jpg')").unwrap();
         // gemischte Zahlung ist jetzt erlaubt
@@ -293,6 +298,54 @@ mod tests {
         let items = select_rows(&conn, "SELECT count(*) AS n FROM sale_items WHERE sale_id = 2", &[]).unwrap();
         assert_eq!(items[0]["n"], json!(2));
         assert_eq!(sale(&mut conn), 3); // nächste Nummer ohne Lücke
+    }
+
+    /// Verkauf in einer Kasse mit eigener Bon-Nr. (wie insertSale() in src/lib/store.ts)
+    fn kassen_verkauf(conn: &mut Connection, register: &str) -> i64 {
+        run_batch(
+            conn,
+            &[st(
+                "INSERT INTO sales (created_at, cashier, payment, total, register, bon_no) VALUES ('x', 'A', 'bar', 100, ?, (SELECT COALESCE(max(bon_no), 0) + 1 FROM sales WHERE register = ?))",
+                json!([register, register]),
+            )],
+        )
+        .unwrap()[0]
+    }
+
+    fn bon_nummern(conn: &Connection, register: &str) -> Vec<Value> {
+        select_rows(conn, "SELECT bon_no FROM sales WHERE register = ? ORDER BY bon_no", &[json!(register)])
+            .unwrap()
+            .iter()
+            .map(|r| r["bon_no"].clone())
+            .collect()
+    }
+
+    #[test]
+    fn getrennte_kassen_haben_eigene_nummern() {
+        let mut conn = db();
+        kassen_verkauf(&mut conn, "verkauf");
+        let a1 = kassen_verkauf(&mut conn, "augenbrauen");
+        kassen_verkauf(&mut conn, "verkauf");
+        kassen_verkauf(&mut conn, "augenbrauen");
+        kassen_verkauf(&mut conn, "augenbrauen");
+        assert_eq!(bon_nummern(&conn, "verkauf"), vec![json!(1), json!(2)]);
+        assert_eq!(bon_nummern(&conn, "augenbrauen"), vec![json!(1), json!(2), json!(3)]);
+        // gleiche Nummer in derselben Kasse ist nicht möglich
+        assert!(run_batch(&mut conn, &[st("INSERT INTO sales (created_at, cashier, payment, total, register, bon_no) VALUES ('x', 'A', 'bar', 1, 'augenbrauen', 2)", json!([]))]).is_err());
+        // Bon A-1 löschen: nur die Augenbrauen-Bons rücken nach (wie deleteSaleStatements())
+        let stmts = [
+            st("PRAGMA defer_foreign_keys = ON", json!([])),
+            st("DELETE FROM sales WHERE id = ?", json!([a1])),
+            st("UPDATE sales SET id = -(id - 1) WHERE id > ?", json!([a1])),
+            st("UPDATE sales SET id = -id WHERE id < 0", json!([])),
+            st("UPDATE sales SET bon_no = -(bon_no - 1) WHERE register = ? AND bon_no > ?", json!(["augenbrauen", 1])),
+            st("UPDATE sales SET bon_no = -bon_no WHERE register = ? AND bon_no < 0", json!(["augenbrauen"])),
+        ];
+        run_batch(&mut conn, &stmts).unwrap();
+        assert_eq!(bon_nummern(&conn, "verkauf"), vec![json!(1), json!(2)]);
+        assert_eq!(bon_nummern(&conn, "augenbrauen"), vec![json!(1), json!(2)]);
+        kassen_verkauf(&mut conn, "augenbrauen");
+        assert_eq!(bon_nummern(&conn, "augenbrauen"), vec![json!(1), json!(2), json!(3)]);
     }
 
     #[test]

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { RegisterId } from "@shared/kasse";
 import { fmtDateTimeDe } from "@shared/kassedruck";
 import ArtikelView from "./components/ArtikelView";
 import BerichteView from "./components/BerichteView";
@@ -46,6 +47,7 @@ function Root() {
   const [error, setError] = useState<string | null>(null);
   const [systemDark, setSystemDark] = useState(() => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false);
   const [homeRequest, setHomeRequest] = useState(false);
+  const [register, setRegister] = useState<RegisterId>("verkauf");
   const syncingRef = useRef(false);
   const lastActivity = useRef(Date.now());
 
@@ -221,7 +223,12 @@ function Root() {
             {page === "start" && <HomeView />}
             {/* Kasse bleibt eingehängt, damit der Warenkorb beim Seitenwechsel und Sperren erhalten bleibt */}
             <div className={page === "kasse" ? "h-full" : "hidden"}>
-              <KasseView active={page === "kasse" && !!user} />
+              {/* je Kasse eigener Warenkorb (Verkauf, Augenbrauen); unten links umschaltbar */}
+              {(["verkauf", "augenbrauen"] as const).map((r) => (
+                <div key={r} className={register === r ? "h-full" : "hidden"}>
+                  <KasseView register={r} active={page === "kasse" && !!user && register === r} onRegister={setRegister} />
+                </div>
+              ))}
             </div>
             {page === "bons" && <BonsView openId={typeof pageArg === "number" ? pageArg : null} />}
             {page === "berichte" && <BerichteView openId={typeof pageArg === "number" ? pageArg : null} />}

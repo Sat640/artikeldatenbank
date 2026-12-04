@@ -1,6 +1,6 @@
 import { Ban, ChevronLeft, ChevronRight, Download, FileX2, Printer, ReceiptText, RotateCcw, Search, Trash2, Undo2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { KIND_LABEL, PAYMENT_LABEL, berlinToday, fmtCents, lineTotal, saleTotals, type Receipt } from "@shared/kasse";
+import { KIND_LABEL, PAYMENT_LABEL, REGISTERS, berlinToday, bonLabel, registerInfo, type RegisterId, fmtCents, lineTotal, saleTotals, type Receipt } from "@shared/kasse";
 import { fmtDateTimeDe } from "@shared/kassedruck";
 import { useApp } from "../lib/app";
 import { datedName, saveTextFile } from "../lib/files";
@@ -21,7 +21,7 @@ const kindBadge = (k: string) =>
 export default function BonsView({ openId }: { openId: number | null }) {
   const app = useApp();
   const toast = useToast();
-  const [filter, setFilter] = useState<SaleFilter>({ from: "", to: "", cashier: "", payment: "", kind: "", status: "", q: "" });
+  const [filter, setFilter] = useState<SaleFilter>({ from: "", to: "", cashier: "", payment: "", kind: "", status: "", q: "", register: "verkauf" });
   const [page, setPage] = useState(0);
   const [data, setData] = useState<{ rows: SaleListRow[]; total: number; sum: number }>({ rows: [], total: 0, sum: 0 });
   const [cashiers, setCashiers] = useState<string[]>([]);
@@ -58,7 +58,7 @@ export default function BonsView({ openId }: { openId: number | null }) {
   return (
     <div className="flex h-full">
       <div className="min-w-0 flex-1 overflow-y-auto p-6">
-        <PageHeader title="Bonhistorie" subtitle={`${data.total} Bons · Summe ${fmtCents(data.sum)}`}>
+        <PageHeader title="Bonhistorie" subtitle={`${filter.register ? `Kasse ${REGISTERS[filter.register].label} · ` : "Alle Kassen · "}${data.total} Bons · Summe ${fmtCents(data.sum)}`}>
           <button type="button" className="btn" onClick={() => exportCsv(false)}>
             <Download size={16} /> CSV (Bons)
           </button>
@@ -68,6 +68,16 @@ export default function BonsView({ openId }: { openId: number | null }) {
         </PageHeader>
 
         <div className="card mb-4 space-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="label mb-0">Kasse</span>
+            <Segmented
+              label="Kasse"
+              value={filter.register || "alle"}
+              onChange={(v) => set({ register: v === "alle" ? "" : (v as RegisterId) })}
+              options={[...(Object.values(REGISTERS).map((r) => ({ value: r.id, label: r.label })) as { value: RegisterId | "alle"; label: string }[]), { value: "alle", label: "Alle Kassen" }]}
+            />
+            <span className="text-xs text-gray-500">Jede Kasse hat eigene, fortlaufende Bon-Nummern (Augenbrauen mit „A-“).</span>
+          </div>
           <div className="flex flex-wrap items-end gap-3">
             <div className="relative min-w-60 flex-1">
               <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-gray-400" />
@@ -134,6 +144,7 @@ export default function BonsView({ openId }: { openId: number | null }) {
                 <thead>
                   <tr>
                     <th>Bon-Nr.</th>
+                    {!filter.register && <th>Kasse</th>}
                     <th>Zeit</th>
                     <th>Kassierer</th>
                     <th>Art</th>
@@ -144,24 +155,28 @@ export default function BonsView({ openId }: { openId: number | null }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.rows.map((r) => (
-                    <tr key={r.id} className={`cursor-pointer ${detail?.no === r.id ? "[&>td]:bg-brand-50" : ""}`} onClick={() => getReceipt(r.id).then(setDetail)}>
-                      <td className="font-mono font-semibold text-slate-900">{r.id}</td>
+                  {data.rows.map((r) => {
+                    const reg = registerInfo(r.register);
+                    return (
+                    <tr key={r.id} className={`cursor-pointer ${detail?.id === r.id ? "[&>td]:bg-brand-50" : ""}`} onClick={() => getReceipt(r.id).then(setDetail)}>
+                      <td className="font-mono font-semibold text-slate-900">{bonLabel(r.bon_no, reg)}</td>
+                      {!filter.register && <td>{reg.label}</td>}
                       <td className="whitespace-nowrap text-gray-600">{fmtDateTimeDe(r.created_at)}</td>
                       <td>{r.cashier}</td>
                       <td>
                         <span className={`badge ${kindBadge(r.kind)}`}>
                           {KIND_LABEL[r.kind]}
-                          {r.ref_sale_id ? ` zu ${r.ref_sale_id}` : ""}
+                          {r.ref_no ? ` zu ${bonLabel(r.ref_no, reg)}` : ""}
                         </span>
                         {r.cancelled_by && <span className="badge ml-1 bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300">storniert</span>}
                       </td>
                       <td className="text-right tabular-nums">{r.item_count}</td>
                       <td className={`text-right font-semibold tabular-nums ${r.total < 0 ? "text-red-600" : "text-slate-900"}`}>{fmtCents(r.total)}</td>
                       <td>{PAYMENT_LABEL[r.payment]}</td>
-                      <td>{r.z_report_id ? <span className="badge bg-gray-100 text-gray-700">Z {r.z_report_id}</span> : <span className="badge bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">offen</span>}</td>
+                      <td>{r.z_report_id ? <span className="badge bg-gray-100 text-gray-700">Z {r.z_no ?? r.z_report_id}</span> : <span className="badge bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">offen</span>}</td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -189,7 +204,7 @@ export default function BonsView({ openId }: { openId: number | null }) {
           <div className="flex items-center gap-2 border-b border-gray-200 px-4 py-3">
             <div className="flex-1">
               <div className="font-semibold text-slate-900">
-                Bon-Nr. {detail.no} <span className={`badge ml-1 ${kindBadge(detail.kind ?? "verkauf")}`}>{KIND_LABEL[detail.kind ?? "verkauf"]}</span>
+                Bon-Nr. {bonLabel(detail.no, detail.register)} {detail.register && detail.register.id !== "verkauf" && <span className="badge ml-1 bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300">{detail.register.label}</span>} <span className={`badge ml-1 ${kindBadge(detail.kind ?? "verkauf")}`}>{KIND_LABEL[detail.kind ?? "verkauf"]}</span>
               </div>
               <div className="text-xs text-gray-500">
                 {fmtDateTimeDe(detail.createdAt)} · {detail.cashier}
@@ -215,13 +230,13 @@ export default function BonsView({ openId }: { openId: number | null }) {
                 </button>
               )}
               {detail.refNo && (
-                <button type="button" className="btn btn-sm" onClick={() => getReceipt(detail.refNo!).then(setDetail)}>
-                  <RotateCcw size={14} /> Original Bon {detail.refNo}
+                <button type="button" className="btn btn-sm" onClick={() => detail.refId && getReceipt(detail.refId).then(setDetail)}>
+                  <RotateCcw size={14} /> Original Bon {bonLabel(detail.refNo, detail.register)}
                 </button>
               )}
               {detail.cancelledBy && (
-                <button type="button" className="btn btn-sm" onClick={() => getReceipt(detail.cancelledBy!).then(setDetail)}>
-                  <FileX2 size={14} /> Storno-Bon {detail.cancelledBy}
+                <button type="button" className="btn btn-sm" onClick={() => detail.cancelledById && getReceipt(detail.cancelledById).then(setDetail)}>
+                  <FileX2 size={14} /> Storno-Bon {bonLabel(detail.cancelledBy, detail.register)}
                 </button>
               )}
               {app.user.role === "admin" && (
@@ -230,8 +245,8 @@ export default function BonsView({ openId }: { openId: number | null }) {
                   className="btn btn-sm ml-auto text-red-600"
                   title="Nur für Testdaten"
                   onClick={async () => {
-                    if (!confirm(`Bon-Nr. ${detail.no} endgültig löschen? Die nachfolgenden Bons rücken eine Nummer auf, damit keine Lücke entsteht. Nur für Testdaten – für echte Verkäufe „Stornieren“ verwenden.`)) return;
-                    await deleteSale(detail.no);
+                    if (!confirm(`Bon-Nr. ${bonLabel(detail.no, detail.register)} endgültig löschen? Die nachfolgenden Bons dieser Kasse rücken eine Nummer auf, damit keine Lücke entsteht. Nur für Testdaten – für echte Verkäufe „Stornieren“ verwenden.`)) return;
+                    await deleteSale(detail.id ?? detail.no);
                     setDetail(null);
                     app.bump();
                     toast("ok", "Bon gelöscht, Bon-Nummern neu durchnummeriert.");
@@ -241,7 +256,7 @@ export default function BonsView({ openId }: { openId: number | null }) {
                 </button>
               )}
             </div>
-            <BonPreview doc={receiptDoc(detail, app.settings)} title={`Bon ${detail.no}`} printLabel="Bon drucken" onPrint={() => printReceipt(detail, app.settings, 1)} />
+            <BonPreview doc={receiptDoc(detail, app.settings)} title={`Bon ${bonLabel(detail.no, detail.register)}`} printLabel="Bon drucken" onPrint={() => printReceipt(detail, app.settings, 1)} />
           </div>
         </aside>
       )}
@@ -249,13 +264,14 @@ export default function BonsView({ openId }: { openId: number | null }) {
       {refund && detail && (
         <RefundDialog
           mode={refund}
-          saleId={detail.no}
+          saleId={detail.id ?? detail.no}
+          label={bonLabel(detail.no, detail.register)}
           onClose={() => setRefund(null)}
           onDone={async (r) => {
             setRefund(null);
             app.bump();
-            toast("ok", `${refund === "storno" ? "Storno" : "Retoure"} gebucht: Bon-Nr. ${r.no}`);
-            setDetail(await getReceipt(r.no));
+            toast("ok", `${refund === "storno" ? "Storno" : "Retoure"} gebucht: Bon-Nr. ${bonLabel(r.no, r.register)}`);
+            setDetail(await getReceipt(r.id ?? r.no));
             // Auszahlung: Schublade öffnen (Einstellung „Kassenschublade“)
             const drawer = drawerFor(r, app.settings) && saleTotals(r.lines).total !== 0;
             if (app.settings.printMode !== "nie") void printReceipt(r, app.settings, app.settings.printCopies, drawer);
@@ -267,7 +283,7 @@ export default function BonsView({ openId }: { openId: number | null }) {
   );
 }
 
-function RefundDialog({ mode, saleId, onClose, onDone }: { mode: "storno" | "retoure"; saleId: number; onClose: () => void; onDone: (r: Receipt) => void }) {
+function RefundDialog({ mode, saleId, label, onClose, onDone }: { mode: "storno" | "retoure"; saleId: number; label: string; onClose: () => void; onDone: (r: Receipt) => void }) {
   const app = useApp();
   const [lines, setLines] = useState<RefundLine[] | null>(null);
   const [qty, setQty] = useState<Record<number, number>>({});
@@ -304,7 +320,7 @@ function RefundDialog({ mode, saleId, onClose, onDone }: { mode: "storno" | "ret
 
   return (
     <Modal
-      title={mode === "storno" ? `Bon-Nr. ${saleId} stornieren` : `Retoure zu Bon-Nr. ${saleId}`}
+      title={mode === "storno" ? `Bon-Nr. ${label} stornieren` : `Retoure zu Bon-Nr. ${label}`}
       icon={mode === "storno" ? Ban : Undo2}
       onClose={onClose}
       width="max-w-2xl"

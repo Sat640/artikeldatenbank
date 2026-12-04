@@ -313,7 +313,34 @@ export function settle(total: number, payment: Payment, opts: { given?: number |
 
 // ---------------------------------------------------------------- Bon
 
+// ---------------------------------------------------------------- Kassen (getrennte Nummernkreise)
+
+/** Kasse innerhalb des Programms: jede hat eigene Bon- und Z-Nummern */
+export type RegisterId = "verkauf" | "augenbrauen";
+export type RegisterInfo = { id: RegisterId; label: string; prefix: string };
+
+export const REGISTERS: Record<RegisterId, RegisterInfo> = {
+  verkauf: { id: "verkauf", label: "Verkauf", prefix: "" },
+  augenbrauen: { id: "augenbrauen", label: "Augenbrauen", prefix: "A-" },
+};
+
+export const registerInfo = (id: string | null | undefined): RegisterInfo => REGISTERS[id as RegisterId] ?? REGISTERS.verkauf;
+
+/** Bon-Nummer mit Kennung der Kasse, z. B. 12 (Verkauf) bzw. A-12 (Augenbrauen) */
+export function bonLabel(no: number | string | null | undefined, register?: RegisterInfo | null): string {
+  return `${register?.prefix ?? ""}${no ?? ""}`;
+}
+
+/** Eingabe einer Bon-Nummer auslesen: "12" → Nr. 12; "A-12"/"a12" → Nr. 12 der Augenbrauen-Kasse */
+export function parseBonLabel(q: string): { no: number; register: RegisterId | null } | null {
+  const m = /^\s*(a)?\s*-?\s*(\d{1,9})\s*$/i.exec(q);
+  if (!m) return null;
+  return { no: Number(m[2]), register: m[1] ? "augenbrauen" : null };
+}
+
 export type Receipt = {
+  id?: number; // interne ID (Windows-Kasse); `no` ist die Bon-Nr. innerhalb der Kasse
+  register?: RegisterInfo; // fehlt = Verkauf
   no: number;
   createdAt: string; // ISO
   cashier: string;
@@ -326,6 +353,8 @@ export type Receipt = {
   refNo?: number | null; // bei Storno/Retoure: Nummer des Original-Bons
   cardAmount?: number; // Kartenanteil (bei "gemischt" bzw. "karte")
   cancelledBy?: number | null; // Bon wurde durch diesen Storno-Bon storniert
+  refId?: number | null; // interne IDs zu refNo / cancelledBy (Windows-Kasse)
+  cancelledById?: number | null;
   note?: string | null;
 };
 
@@ -333,6 +362,7 @@ export type Receipt = {
 
 export type ZSale = {
   id: number;
+  no?: number; // Bon-Nr. innerhalb der Kasse (sonst id)
   createdAt: string; // ISO
   cashier: string;
   payment: Payment;
@@ -354,6 +384,7 @@ export type CashInfo = {
   expected: number; // Soll-Bestand
   counted: number | null; // gezählter Bestand (Kassensturz)
   difference: number | null; // gezählt − Soll
+  other?: { label: string; amount: number }[]; // Bar-Einnahmen anderer Kassen in derselben Schublade
 };
 
 export type ZSummary = {
@@ -377,6 +408,7 @@ export type ZSummary = {
   refunds?: { count: number; amount: number }; // Stornos und Retouren
   discountTotal?: number;
   cash?: CashInfo;
+  register?: RegisterInfo; // fehlt = Verkauf
 };
 
 export function buildZSummary(
@@ -387,7 +419,8 @@ export function buildZSummary(
     createdBy: string | null;
     periodFrom: string | null;
     periodTo: string;
-    cash?: { opening: number; deposits: number; withdrawals: number; counted: number | null };
+    cash?: { opening: number; deposits: number; withdrawals: number; counted: number | null; other?: { label: string; amount: number }[] };
+    register?: RegisterInfo;
   },
 ): ZSummary {
   const allLines = sales.flatMap((s) => s.lines);
@@ -427,12 +460,14 @@ export function buildZSummary(
     }
   }
 
-  const ids = sales.map((s) => s.id);
+  const ids = sales.map((s) => s.no ?? s.id);
   const c = meta.cash;
   const cashInfo: CashInfo | undefined = c
     ? (() => {
-        const expected = c.opening + payments.bar.amount + c.deposits - c.withdrawals;
+        const other = (c.other ?? []).filter((o) => o.amount !== 0);
+        const expected = c.opening + payments.bar.amount + other.reduce((a, o) => a + o.amount, 0) + c.deposits - c.withdrawals;
         return {
+          ...(other.length ? { other } : {}),
           opening: c.opening,
           cashSales: payments.bar.amount,
           deposits: c.deposits,
@@ -468,6 +503,7 @@ export function buildZSummary(
     refunds,
     discountTotal: totals.discount,
     ...(cashInfo ? { cash: cashInfo } : {}),
+    ...(meta.register && meta.register.id !== "verkauf" ? { register: meta.register } : {}),
   };
 }
 

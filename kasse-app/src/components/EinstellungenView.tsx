@@ -14,6 +14,7 @@ import {
   Printer,
   RefreshCw,
   Save,
+  Scissors,
   ScrollText,
   Server,
   ShieldCheck,
@@ -27,7 +28,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { fmtCents, parseEuro } from "@shared/kasse";
-import { printDocument, receiptHtml, withShopHeader, type LayoutBlock } from "@shared/kassedruck";
+import { SERVICE_LAYOUT, printDocument, receiptHtml, withShopHeader, type LayoutBlock } from "@shared/kassedruck";
 import { useApp } from "../lib/app";
 import { isTauri } from "../lib/db";
 import { listPrinters, openDrawer, printReceipt, printTest, type PrinterList } from "../lib/print";
@@ -37,11 +38,11 @@ import { createBackup, dbStats, deleteAllSales, exportArticlesCsv, exportZCsv, r
 import { ROLE_LABEL, changeOwnPin, deleteUser, listUsers, saveUser, type Role, type User } from "../lib/users";
 import { Field, Modal, Segmented, Toggle, useToast } from "../ui/ui";
 import BonPreview from "./BonPreview";
-import LayoutEditor, { SAMPLE_RECEIPT } from "./LayoutEditor";
+import LayoutEditor, { SAMPLE_RECEIPT, SAMPLE_SERVICE_RECEIPT } from "./LayoutEditor";
 import SchnelltastenView from "./SchnelltastenView";
 import ServerView from "./ServerView";
 
-type SectionId = "konto" | "geschaeft" | "benutzer" | "kasse" | "schnelltasten" | "druck" | "bonLayout" | "zLayout" | "darstellung" | "server" | "daten" | "tasten" | "info";
+type SectionId = "konto" | "geschaeft" | "benutzer" | "kasse" | "schnelltasten" | "druck" | "bonLayout" | "serviceLayout" | "zLayout" | "darstellung" | "server" | "daten" | "tasten" | "info";
 
 const SECTIONS: { id: SectionId; label: string; icon: LucideIcon; hint: string; admin?: boolean; group: string }[] = [
   { id: "konto", label: "Mein Konto", icon: KeyRound, hint: "PIN ändern", group: "Persönlich" },
@@ -52,6 +53,7 @@ const SECTIONS: { id: SectionId; label: string; icon: LucideIcon; hint: string; 
   { id: "schnelltasten", label: "Schnelltasten", icon: LayoutGrid, hint: "Buttons auf der Kasse", admin: true, group: "Kasse" },
   { id: "druck", label: "Bon & Druck", icon: Printer, hint: "Bondrucker, Schublade, nach dem Verkauf", admin: true, group: "Kasse" },
   { id: "bonLayout", label: "Bon-Layout", icon: ScrollText, hint: "Aufbau des Kassenbons", admin: true, group: "Kasse" },
+  { id: "serviceLayout", label: "Augenbrauen-Bon", icon: Scissors, hint: "Kompakter Bon der Augenbrauen-Kasse", admin: true, group: "Kasse" },
   { id: "zLayout", label: "Z-Bericht-Layout", icon: FileText, hint: "Aufbau des Z-Berichts", admin: true, group: "Kasse" },
   { id: "benutzer", label: "Benutzer & Rechte", icon: Users, hint: "Kassierer, PINs, Rechte", admin: true, group: "Verwaltung" },
   { id: "server", label: "Server", icon: Server, hint: "Verbindung & Synchronisierung", admin: true, group: "Verwaltung" },
@@ -112,6 +114,7 @@ export default function EinstellungenView({ section: initial }: { section?: stri
         {section === "druck" && <DruckSection onLayout={setSection} />}
         {section === "bonLayout" && <LayoutSection kind="bon" />}
         {section === "zLayout" && <LayoutSection kind="z" />}
+        {section === "serviceLayout" && <ServiceLayoutSection />}
         {section === "darstellung" && <DarstellungSection />}
         {section === "server" && <ServerView settings={app.settings} syncing={app.syncing} syncStatus={app.syncStatus} articleCount={app.articleCount} onSave={app.save} onSync={app.sync} />}
         {section === "daten" && <DatenSection />}
@@ -682,6 +685,19 @@ function DruckSection({ onLayout }: { onLayout: (s: SectionId) => void }) {
           <FileText size={20} className="text-brand-600" /> <span className="font-medium text-slate-900">Z-Bericht-Layout bearbeiten</span>
         </button>
       </div>
+    </div>
+  );
+}
+
+function ServiceLayoutSection() {
+  const app = useApp();
+  const save = useCallback((l: LayoutBlock[]) => app.save({ serviceLayout: JSON.stringify(l) }), [app]);
+  return (
+    <div className="space-y-4">
+      <p className="alert-info">
+        Dieser Bon kommt in der Kasse <strong>Augenbrauen</strong> heraus und wird beim Personal eingelöst. Die Service-Buttons werden direkt in der Kasse angelegt (unten links auf „Augenbrauen“ wechseln, dann „Buttons bearbeiten“).
+      </p>
+      <LayoutEditor key="service" kind="bon" layout={app.settings.serviceLayout} defaults={SERVICE_LAYOUT} sample={SAMPLE_SERVICE_RECEIPT} shop={app.settings.shop} onSave={save} />
     </div>
   );
 }

@@ -576,3 +576,66 @@ test("ESC/POS: Umlaute, Euro, Schublade und Schnitt", async () => {
   assert.ok(!plain.includes(0x70) || plain.indexOf(0x70) === -1);
   assert.notDeepEqual(plain.slice(-4), [0x1d, 0x56, 0x42, 0x00]);
 });
+
+test("Getrennte Kassen: Bon-Nummern mit Kennung, Suche nach A-Nummern", async () => {
+  const { bonLabel, parseBonLabel, registerInfo, REGISTERS } = await import("../src/lib/kasse");
+  assert.equal(bonLabel(12), "12");
+  assert.equal(bonLabel(12, registerInfo("verkauf")), "12");
+  assert.equal(bonLabel(3, REGISTERS.augenbrauen), "A-3");
+  assert.equal(registerInfo("unbekannt").id, "verkauf");
+  assert.deepEqual(parseBonLabel("A-3"), { register: "augenbrauen", no: 3 });
+  assert.deepEqual(parseBonLabel(" a 17 "), { register: "augenbrauen", no: 17 });
+  assert.deepEqual(parseBonLabel("42"), { register: null, no: 42 });
+  assert.equal(parseBonLabel("Cola"), null);
+});
+
+test("Augenbrauen-Bon: kompakt, Name der Kasse, Einlöse-Hinweis, 19 % MwSt", async () => {
+  const { receiptText, receiptHtml, SERVICE_LAYOUT } = await import("../src/lib/kassedruck");
+  const { REGISTERS } = await import("../src/lib/kasse");
+  const service: KasseArticle = { id: -1, ean: null, name: "Augenbrauen zupfen", brand: null, price: 1200, deposit: 0, vatRate: 19 };
+  const r = {
+    no: 4,
+    register: REGISTERS.augenbrauen,
+    createdAt: "2026-12-03T10:00:00.000Z",
+    cashier: "Anna",
+    payment: "karte" as const,
+    given: null,
+    change: null,
+    zReportNo: null,
+    lines: [line(service, 1)],
+  };
+  const shop = { name: "Singh's Mart", street: "Hauptstr. 1", city: "12345 Berlin", taxNo: "12/345/67890" };
+  const lines = receiptText(r, shop, SERVICE_LAYOUT, 42);
+  const text = lines.map((l) => l.text);
+  assert.ok(lines.some((l) => l.text === "AUGENBRAUEN" && l.big && l.bold), "Kassenname groß");
+  assert.ok(text.some((t) => t.includes("A-4")), "Bon-Nr. mit Kennung");
+  assert.ok(text.some((t) => t.startsWith("Augenbrauen zupfen") && t.endsWith("12,00 € A")));
+  assert.ok(text.some((t) => /19\s*%/.test(t)), "MwSt 19 %");
+  assert.ok(text.includes("Bitte diesen Bon beim Personal einlösen."));
+  assert.ok(lines.length < receiptText(r, shop, DEFAULT_LAYOUTS.bon, 42).length + 4);
+  const html = receiptHtml(r, shop, SERVICE_LAYOUT);
+  assert.ok(html.includes("A-4") && html.includes("AUGENBRAUEN"));
+});
+
+test("Z-Bericht je Kasse: Kennung, Bon-Bereich, Bar anderer Kassen im Bestand", async () => {
+  const { zReportText } = await import("../src/lib/kassedruck");
+  const { REGISTERS } = await import("../src/lib/kasse");
+  const sale = (id: number, no: number): ZSale => ({ id, no, createdAt: "2026-12-03T09:00:00Z", cashier: "A", payment: "bar", lines: [line(cola, 1)] });
+  const za = buildZSummary([sale(10, 1), sale(11, 2)], { zNo: 1, createdAt: "x", createdBy: "A", periodFrom: null, periodTo: "y", register: REGISTERS.augenbrauen });
+  assert.equal(za.register?.id, "augenbrauen");
+  assert.equal(za.firstReceipt, 1);
+  assert.equal(za.lastReceipt, 2);
+  assert.ok(!za.cash, "Bargeld zählt die Verkaufskasse");
+  const ta = zReportText(za, "Shop", DEFAULT_LAYOUTS.z, 42).map((l) => l.text);
+  assert.ok(ta.some((t) => t.includes("Augenbrauen")), "Kasse im Titel");
+  assert.ok(ta.some((t) => t.includes("A-1") && t.includes("A-2")), "Bon-Bereich mit Kennung");
+
+  const zv = buildZSummary([sale(1, 1)], {
+    zNo: 5, createdAt: "x", createdBy: "A", periodFrom: null, periodTo: "y",
+    cash: { opening: 10000, deposits: 0, withdrawals: 0, counted: null, other: [{ label: "Augenbrauen", amount: 1500 }] },
+  });
+  assert.equal(zv.register, undefined);
+  assert.equal(zv.cash?.expected, 10000 + 154 + 1500);
+  const tv = zReportText(zv, "Shop", DEFAULT_LAYOUTS.z, 42).map((l) => l.text);
+  assert.ok(tv.some((t) => t.startsWith("Bar Augenbrauen") && t.endsWith("15,00 €")));
+});

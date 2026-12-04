@@ -1,8 +1,32 @@
 /** Alle Einstellungen der Kasse (Tabelle settings, Schlüssel → Text) */
 import type { DiscountRule } from "@shared/kasse";
-import { parseLayout, withShopHeader, type LayoutBlock, type ShopInfo } from "@shared/kassedruck";
+import { SERVICE_LAYOUT, parseLayout, withShopHeader, type LayoutBlock, type ShopInfo } from "@shared/kassedruck";
 import type { Charset } from "@shared/escpos";
 import { batch, select } from "./db";
+import type { HotkeyColor } from "./store";
+
+/** Service-Button der Augenbrauen-Kasse (MwSt immer 19 %) */
+export type Service = { id: string; name: string; price: number; color: HotkeyColor };
+export const SERVICE_VAT = 19;
+const COLORS: HotkeyColor[] = ["blau", "gruen", "gelb", "rot", "lila", "grau", "tuerkis", "orange"];
+
+function parseServices(v: string | undefined): Service[] {
+  try {
+    const a = JSON.parse(v ?? "[]") as Partial<Service>[];
+    if (!Array.isArray(a)) return [];
+    return a
+      .filter((x) => x && typeof x.name === "string" && x.name.trim() && Number.isInteger(x.price) && x.price! > 0 && x.price! <= 1_000_000)
+      .slice(0, 100)
+      .map((x, i) => ({
+        id: typeof x.id === "string" && x.id ? x.id.slice(0, 40) : `svc-${i}`,
+        name: x.name!.trim().slice(0, 40),
+        price: x.price!,
+        color: COLORS.includes(x.color as HotkeyColor) ? (x.color as HotkeyColor) : "lila",
+      }));
+  } catch {
+    return [];
+  }
+}
 
 export type PrintMode = "immer" | "fragen" | "nie";
 export type PrintTarget = "bondrucker" | "dialog";
@@ -74,6 +98,8 @@ export type Settings = {
   autoReturnSeconds: number; // nach dem Abschluss automatisch zurück zum Verkauf (0 = aus)
   receiptLayout: LayoutBlock[];
   zLayout: LayoutBlock[];
+  serviceLayout: LayoutBlock[]; // kompakter Bon der Augenbrauen-Kasse
+  services: Service[]; // Buttons der Augenbrauen-Kasse
   // Kasse
   quickNotes: number[]; // Schnellbeträge in Cent
   cardEnabled: boolean;
@@ -119,6 +145,8 @@ export type SettingKey =
   | "autoPrint"
   | "receiptLayout"
   | "zLayout"
+  | "serviceLayout"
+  | "services"
   | "layoutVersion"
   | "hotkeys"
   | "quickNotes"
@@ -226,6 +254,8 @@ export async function getSettings(): Promise<Settings> {
     autoReturnSeconds: num(m.get("autoReturnSeconds"), 0, 0, 120),
     receiptLayout,
     zLayout,
+    serviceLayout: m.has("serviceLayout") ? parseLayout(m.get("serviceLayout"), "bon") : SERVICE_LAYOUT.map((x) => ({ ...x })),
+    services: parseServices(m.get("services")),
     quickNotes: jsonArray(m.get("quickNotes"), [500, 1000, 2000, 5000], (n) => n > 0 && n <= 100_000 && Number.isInteger(n)),
     cardEnabled: flag(m.get("cardEnabled"), true),
     mixedEnabled: flag(m.get("mixedEnabled"), true),
