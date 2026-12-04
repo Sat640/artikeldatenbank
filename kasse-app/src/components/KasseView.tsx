@@ -30,7 +30,6 @@ import {
   PAYMENT_LABEL,
   REGISTERS,
   addToCart,
-  bonLabel,
   amountFromInput,
   centsInputText,
   fmtCents,
@@ -643,7 +642,7 @@ export default function KasseView({ active, register = "verkauf", onRegister }: 
                     <CheckCircle2 size={32} />
                   </span>
                   <div>
-                    <div className="text-xl font-semibold text-slate-900">Bon-Nr. {bonLabel(receipt.no, receipt.register)} abgeschlossen</div>
+                    <div className="text-xl font-semibold text-slate-900">Bon-Nr. {receipt.no} abgeschlossen</div>
                     <div className="text-sm text-gray-500">
                       {PAYMENT_LABEL[receipt.payment]} · {fmtCents(saleTotals(receipt.lines).total)}
                     </div>

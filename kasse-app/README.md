@@ -15,8 +15,8 @@ Download des fertigen Installers und Einrichtung: siehe Abschnitt „Testkasse�
 | `src/components/HomeView.tsx` | Start mit Logo, Kacheln und Tageszahlen |
 | `src/components/KasseView.tsx`, `KasseDialogs.tsx`, `Numpad.tsx` | Kasse: Schnelltasten, Warenkorb, Rabatte, freier Artikel, Leergut, Parken, Bezahlen |
 | `src/components/ServiceGrid.tsx` | Service-Buttons der Augenbrauen-Kasse |
-| `src/components/BonsView.tsx` | Bonhistorie je Kasse mit Filtern, Storno und Retoure |
-| `src/components/BerichteView.tsx` | X-/Z-Bericht je Kasse, Kassensturz |
+| `src/components/BonsView.tsx` | Bonhistorie (Verkauf/Augenbrauen getrennt) mit Filtern, Storno und Retoure |
+| `src/components/BerichteView.tsx` | X-/Z-Bericht für den Standort, Kassensturz |
 | `src/components/KassenbuchView.tsx` | Anfangsbestand, Einlagen, Entnahmen |
 | `src/components/StatistikView.tsx` | Kennzahlen und Diagramm |
 | `src/components/ArtikelView.tsx` | Artikel aus der Artikeldatenbank |

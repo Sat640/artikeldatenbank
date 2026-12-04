@@ -60,7 +60,7 @@ export default async function ZBerichtPage({ searchParams }: { searchParams: Pro
                 return (
                   <tr key={r.id}>
                     <td className="font-mono font-semibold">{r.id}</td>
-                    <td className="whitespace-nowrap">{fmtDateTimeDe(r.createdAt.toISOString())}{z?.createdBy ? ` · ${z.createdBy}` : ""}</td>
+                    <td className="whitespace-nowrap">{fmtDateTimeDe(r.createdAt.toISOString())}</td>
                     <td className="text-xs whitespace-nowrap text-gray-600">
                       {r.periodFrom ? fmtDateTimeDe(r.periodFrom.toISOString()) : "Beginn"} – {fmtDateTimeDe(r.periodTo.toISOString())}
                     </td>

@@ -291,17 +291,20 @@ test("Layout prüfen: unbekannte Bausteine fallen weg, Testkassen-Hinweis ist op
   assert.ok(!DEFAULT_LAYOUTS.bon.some((x) => x.type === "testHinweis" || x.type === "fussHinweis"));
   assert.ok(!DEFAULT_LAYOUTS.z.some((x) => x.type === "testHinweis" || x.type === "fussHinweis"));
   // Bausteine des Z-Berichts gibt es auf dem Bon nicht
-  assert.deepEqual(sanitizeLayout([{ id: "z", type: "topArtikel" }], "bon"), []);
+  assert.deepEqual(sanitizeLayout([{ id: "z", type: "kassen" }], "bon"), []);
+  // Top-Artikel und Umsatz je Kassierer stehen nicht mehr auf dem Z-Bericht
+  assert.deepEqual(sanitizeLayout([{ id: "t", type: "topArtikel" }, { id: "k", type: "kassierer" }, { id: "u", type: "umsatz" }], "z").map((x) => x.type), ["umsatz"]);
 });
 
 test("Z-Bericht-Layout: eigene Überschriften und Reihenfolge", () => {
   const z = buildZSummary(sales, { zNo: 3, createdAt: "2026-12-01T12:00:00Z", createdBy: "A", periodFrom: null, periodTo: "2026-12-01T12:00:00Z" });
   const html = zReportHtml(z, "Laden", [
-    { id: "t", type: "topArtikel", text: "Renner" },
+    { id: "t", type: "kassen", text: "Bereiche" },
     { id: "u", type: "umsatz" },
   ]);
   assert.doesNotMatch(html, /TESTKASSE/);
-  assert.ok(html.indexOf("Renner") < html.indexOf("UMSATZ BRUTTO"));
+  assert.ok(html.includes("Bereiche"));
+  assert.ok(html.indexOf("Bereiche") < html.indexOf("UMSATZ BRUTTO"));
   assert.doesNotMatch(html, /Zahlarten/);
 });
 
@@ -577,19 +580,7 @@ test("ESC/POS: Umlaute, Euro, Schublade und Schnitt", async () => {
   assert.notDeepEqual(plain.slice(-4), [0x1d, 0x56, 0x42, 0x00]);
 });
 
-test("Getrennte Kassen: Bon-Nummern mit Kennung, Suche nach A-Nummern", async () => {
-  const { bonLabel, parseBonLabel, registerInfo, REGISTERS } = await import("../src/lib/kasse");
-  assert.equal(bonLabel(12), "12");
-  assert.equal(bonLabel(12, registerInfo("verkauf")), "12");
-  assert.equal(bonLabel(3, REGISTERS.augenbrauen), "A-3");
-  assert.equal(registerInfo("unbekannt").id, "verkauf");
-  assert.deepEqual(parseBonLabel("A-3"), { register: "augenbrauen", no: 3 });
-  assert.deepEqual(parseBonLabel(" a 17 "), { register: "augenbrauen", no: 17 });
-  assert.deepEqual(parseBonLabel("42"), { register: null, no: 42 });
-  assert.equal(parseBonLabel("Cola"), null);
-});
-
-test("Augenbrauen-Bon: kompakt, Name der Kasse, Einlöse-Hinweis, 19 % MwSt", async () => {
+test("Augenbrauen-Bon: kompakt, Name der Kasse, Einlöse-Hinweis, 19 % MwSt, gemeinsame Bon-Nr.", async () => {
   const { receiptText, receiptHtml, SERVICE_LAYOUT } = await import("../src/lib/kassedruck");
   const { REGISTERS } = await import("../src/lib/kasse");
   const service: KasseArticle = { id: -1, ean: null, name: "Augenbrauen zupfen", brand: null, price: 1200, deposit: 0, vatRate: 19 };
@@ -608,34 +599,37 @@ test("Augenbrauen-Bon: kompakt, Name der Kasse, Einlöse-Hinweis, 19 % MwSt", as
   const lines = receiptText(r, shop, SERVICE_LAYOUT, 42);
   const text = lines.map((l) => l.text);
   assert.ok(lines.some((l) => l.text === "AUGENBRAUEN" && l.big && l.bold), "Kassenname groß");
-  assert.ok(text.some((t) => t.includes("A-4")), "Bon-Nr. mit Kennung");
+  assert.ok(text.some((t) => t.startsWith("Bon-Nr. 4 ")), "normale Bon-Nr. ohne Kennung");
   assert.ok(text.some((t) => t.startsWith("Augenbrauen zupfen") && t.endsWith("12,00 € A")));
   assert.ok(text.some((t) => /19\s*%/.test(t)), "MwSt 19 %");
   assert.ok(text.includes("Bitte diesen Bon beim Personal einlösen."));
-  assert.ok(lines.length < receiptText(r, shop, DEFAULT_LAYOUTS.bon, 42).length + 4);
   const html = receiptHtml(r, shop, SERVICE_LAYOUT);
-  assert.ok(html.includes("A-4") && html.includes("AUGENBRAUEN"));
+  assert.ok(html.includes("Bon-Nr. 4") && html.includes("AUGENBRAUEN"));
+  // auf dem normalen Bon erscheint kein Kassenname
+  assert.ok(!receiptText(r, shop, DEFAULT_LAYOUTS.bon, 42).some((l) => l.text === "AUGENBRAUEN"));
 });
 
-test("Z-Bericht je Kasse: Kennung, Bon-Bereich, Bar anderer Kassen im Bestand", async () => {
+test("Ein Z-Bericht für den Standort: Umsatz je Kasse, ohne Top-Artikel, Kassierer und Ersteller", async () => {
   const { zReportText } = await import("../src/lib/kassedruck");
-  const { REGISTERS } = await import("../src/lib/kasse");
-  const sale = (id: number, no: number): ZSale => ({ id, no, createdAt: "2026-12-03T09:00:00Z", cashier: "A", payment: "bar", lines: [line(cola, 1)] });
-  const za = buildZSummary([sale(10, 1), sale(11, 2)], { zNo: 1, createdAt: "x", createdBy: "A", periodFrom: null, periodTo: "y", register: REGISTERS.augenbrauen });
-  assert.equal(za.register?.id, "augenbrauen");
-  assert.equal(za.firstReceipt, 1);
-  assert.equal(za.lastReceipt, 2);
-  assert.ok(!za.cash, "Bargeld zählt die Verkaufskasse");
-  const ta = zReportText(za, "Shop", DEFAULT_LAYOUTS.z, 42).map((l) => l.text);
-  assert.ok(ta.some((t) => t.includes("Augenbrauen")), "Kasse im Titel");
-  assert.ok(ta.some((t) => t.includes("A-1") && t.includes("A-2")), "Bon-Bereich mit Kennung");
-
-  const zv = buildZSummary([sale(1, 1)], {
-    zNo: 5, createdAt: "x", createdBy: "A", periodFrom: null, periodTo: "y",
-    cash: { opening: 10000, deposits: 0, withdrawals: 0, counted: null, other: [{ label: "Augenbrauen", amount: 1500 }] },
+  const sale = (id: number, register?: "augenbrauen"): ZSale => ({ id, createdAt: "2026-12-03T09:00:00Z", cashier: "Anna", payment: "bar", lines: [line(cola, 1)], register });
+  const z = buildZSummary([sale(1), sale(2, "augenbrauen"), sale(3), sale(4, "augenbrauen")], {
+    zNo: 5, createdAt: "x", createdBy: "Anna", periodFrom: null, periodTo: "y",
+    cash: { opening: 10000, deposits: 0, withdrawals: 0, counted: null },
   });
-  assert.equal(zv.register, undefined);
-  assert.equal(zv.cash?.expected, 10000 + 154 + 1500);
-  const tv = zReportText(zv, "Shop", DEFAULT_LAYOUTS.z, 42).map((l) => l.text);
-  assert.ok(tv.some((t) => t.startsWith("Bar Augenbrauen") && t.endsWith("15,00 €")));
+  assert.equal(z.firstReceipt, 1);
+  assert.equal(z.lastReceipt, 4);
+  assert.deepEqual(z.registers, [
+    { id: "verkauf", label: "Verkauf", count: 2, amount: 308 },
+    { id: "augenbrauen", label: "Augenbrauen", count: 2, amount: 308 },
+  ]);
+  assert.equal(z.cash?.expected, 10000 + 4 * 154, "Bargeld beider Kassen in einer Schublade");
+  const t = zReportText(z, "Shop", DEFAULT_LAYOUTS.z, 42).map((l) => l.text);
+  assert.ok(t.includes("Z-Bericht Nr. 5"));
+  assert.ok(t.some((x) => x.startsWith("Bon-Nr.") && x.endsWith("1 - 4")));
+  assert.ok(t.includes("Umsatz je Kasse"));
+  assert.ok(t.some((x) => x.startsWith("Verkauf (2)") && x.endsWith("3,08 €")));
+  assert.ok(t.some((x) => x.startsWith("Augenbrauen (2)") && x.endsWith("3,08 €")));
+  for (const weg of ["Top-10", "Kassierer", "Erstellt von", "Anna"]) assert.ok(!t.some((x) => x.includes(weg)), `kein „${weg}“`);
+  const html = zReportHtml(z, "Shop", DEFAULT_LAYOUTS.z);
+  for (const weg of ["Top-10", "Kassierer", "Erstellt von", "Anna"]) assert.ok(!html.includes(weg), `kein „${weg}“ im HTML`);
 });

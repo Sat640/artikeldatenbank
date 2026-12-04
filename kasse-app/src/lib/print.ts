@@ -4,7 +4,7 @@
  * - „Windows-Druckdialog“: HTML-Ausdruck über den Druckdialog (wie bisher)
  */
 import { escposDocument, escposDrawerOnly } from "@shared/escpos";
-import { bonLabel, type Receipt, type ZSummary } from "@shared/kasse";
+import type { Receipt, ZSummary } from "@shared/kasse";
 import { printDocument, printHtml, receiptHtml, receiptText, zReportHtml, zReportText, type TextLine } from "@shared/kassedruck";
 import { isTauri } from "./db";
 import type { Settings } from "./settings";
@@ -66,7 +66,7 @@ function escposJoin(s: Settings, lines: TextLine[], copies: number, drawer: bool
 
 /** Layout je Kasse: Augenbrauen bekommt den kompakten Servicebon */
 export const layoutFor = (r: Receipt, s: Settings) => (r.register && r.register.id !== "verkauf" ? s.serviceLayout : s.receiptLayout);
-const title = (r: Receipt) => `Bon ${bonLabel(r.no, r.register)}`;
+const title = (r: Receipt) => `Bon ${r.no}`;
 
 export const receiptDoc = (r: Receipt, s: Settings) => printDocument(title(r), receiptHtml(r, s.shop, layoutFor(r, s)));
 
@@ -93,7 +93,7 @@ export async function openDrawer(s: Settings, quiet = false): Promise<PrintResul
   return report(await sendRaw(s, escposDrawerOnly()));
 }
 
-export const zDoc = (z: ZSummary, s: Settings) => printDocument(`${z.zNo === null ? "X-Bericht" : `Z-Bericht ${z.zNo}`}${z.register ? ` ${z.register.label}` : ""}`, zReportHtml(z, s.shop, s.zLayout));
+export const zDoc = (z: ZSummary, s: Settings) => printDocument(z.zNo === null ? "X-Bericht" : `Z-Bericht ${z.zNo}`, zReportHtml(z, s.shop, s.zLayout));
 
 export async function printZ(z: ZSummary, s: Settings): Promise<PrintResult> {
   if (direct(s)) return report(await sendRaw(s, escposJoin(s, zReportText(z, s.shop, s.zLayout, s.printWidth), 1, false)));

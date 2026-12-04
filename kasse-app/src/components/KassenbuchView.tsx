@@ -53,13 +53,7 @@ export default function KassenbuchView() {
       {cash && (
         <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
           <Kpi icon={PiggyBank} tone="gray" label="Anfangsbestand" value={fmtCents(cash.opening)} hint={cash.hasOpening ? undefined : "noch nicht gebucht"} />
-          <Kpi
-            icon={Coins}
-            tone="green"
-            label="Bar-Umsatz"
-            value={fmtCents(cash.cashSales + cash.other.reduce((x, o) => x + o.amount, 0))}
-            hint={cash.other.length ? `Verkauf ${fmtCents(cash.cashSales)} · ${cash.other.map((o) => `${o.label} ${fmtCents(o.amount)}`).join(" · ")}` : "nach Rückgeld und Auszahlungen"}
-          />
+          <Kpi icon={Coins} tone="green" label="Bar-Umsatz" value={fmtCents(cash.cashSales)} hint="nach Rückgeld und Auszahlungen" />
           <Kpi icon={ArrowDownCircle} tone="green" label="Einlagen" value={fmtCents(cash.deposits)} />
           <Kpi icon={ArrowUpCircle} tone="red" label="Entnahmen" value={fmtCents(-cash.withdrawals)} />
           <Kpi icon={Wallet} label="Soll-Bestand" value={fmtCents(cash.expected)} hint="so viel Bargeld sollte in der Kasse sein" />

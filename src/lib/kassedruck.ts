@@ -5,7 +5,6 @@
 import {
   KIND_LABEL,
   PAYMENT_LABEL,
-  bonLabel,
   TEST_NOTICE,
   fmtCents,
   saleTotals,
@@ -125,7 +124,7 @@ export const BLOCK_DEFS: Record<LayoutKind, Record<string, BlockDef>> = {
     ...COMMON,
     firma: { label: "Firmendaten", hint: "Adresse, Telefon, E-Mail (aus Einstellungen → Geschäft)", style: true },
     steuer: { label: "Steuernummer / USt-IdNr.", hint: "Aus Einstellungen → Geschäft" },
-    kasse: { label: "Name der Kasse", hint: "z. B. AUGENBRAUEN – nur bei getrennten Kassen", style: true },
+    kasse: { label: "Name der Kasse", hint: "z. B. AUGENBRAUEN (nur auf Bons der Augenbrauen-Kasse)", style: true },
     bonKopf: { label: "Bon-Nr. und Datum", hint: "Bon-Nr. 12      02.12.2026, 14:33 (bei Storno mit Vermerk)" },
     kassierer: { label: "Kassierer", hint: "Kassierer: Name" },
     positionen: { label: "Artikelpositionen", hint: "Artikel, Menge, Preis, Pfand" },
@@ -139,13 +138,12 @@ export const BLOCK_DEFS: Record<LayoutKind, Record<string, BlockDef>> = {
     firma: { label: "Firmendaten", hint: "Adresse, Telefon, E-Mail (aus Einstellungen → Geschäft)", style: true },
     steuer: { label: "Steuernummer / USt-IdNr.", hint: "Aus Einstellungen → Geschäft" },
     titel: { label: "Titel", hint: "Z-Bericht Nr. … bzw. X-Bericht" },
-    zeitraum: { label: "Zeitraum", hint: "Von, Bis, Erstellt, Erstellt von" },
+    zeitraum: { label: "Zeitraum", hint: "Von, Bis, Erstellt" },
     anzahl: { label: "Anzahlen", hint: "Anzahl Bons, Bon-Nr. von–bis, Anzahl Artikel" },
     umsatz: { label: "Umsatz", hint: "UMSATZ BRUTTO und Pfand", textField: "titel", defaultText: "UMSATZ BRUTTO" },
     mwst: { label: "MwSt-Tabelle", hint: "Netto, Steuer, Brutto je Satz" },
     zahlarten: { label: "Zahlarten", hint: "Bar und Karte mit Anzahl", textField: "titel", defaultText: "Zahlarten" },
-    kassierer: { label: "Umsatz je Kassierer", hint: "Je Kassierer Betrag und Anzahl", textField: "titel", defaultText: "Umsatz je Kassierer" },
-    topArtikel: { label: "Top-10-Artikel", hint: "Meistverkaufte Artikel", textField: "titel", defaultText: "Top-10-Artikel" },
+    kassen: { label: "Umsatz je Kasse", hint: "Verkauf und Augenbrauen mit Anzahl Bons", textField: "titel", defaultText: "Umsatz je Kasse" },
     stornos: { label: "Stornos & Rabatte", hint: "Anzahl und Summe der Stornos/Retouren, Rabatte", textField: "titel", defaultText: "Stornos & Rabatte" },
     kassenbestand: { label: "Kassenbestand", hint: "Anfangsbestand, Bar-Umsatz, Einlagen, Entnahmen, Soll, gezählt, Differenz", textField: "titel", defaultText: "Kassenbestand" },
   },
@@ -191,9 +189,7 @@ export const DEFAULT_LAYOUTS: Record<LayoutKind, LayoutBlock[]> = {
     { ...b("linie"), id: "linie-8" },
     b("stornos"),
     { ...b("linie"), id: "linie-9" },
-    b("kassierer"),
-    { ...b("linie"), id: "linie-6" },
-    b("topArtikel"),
+    b("kassen"),
   ],
 };
 
@@ -350,10 +346,10 @@ export function receiptHtml(r: Receipt, shop: string | ShopInfo, layout: LayoutB
       case "bonKopf":
         return (
           (kind !== "verkauf"
-            ? `<div class="title">${escapeHtml(KIND_LABEL[kind].toUpperCase())}${r.refNo ? ` zu Bon-Nr. ${escapeHtml(bonLabel(r.refNo, r.register))}` : ""}</div>`
+            ? `<div class="title">${escapeHtml(KIND_LABEL[kind].toUpperCase())}${r.refNo ? ` zu Bon-Nr. ${escapeHtml(r.refNo)}` : ""}</div>`
             : "") +
-          row(`Bon-Nr. ${escapeHtml(bonLabel(r.no, r.register))}`, escapeHtml(fmtDateTimeDe(r.createdAt))) +
-          (r.cancelledBy ? `<div class="center b">Storniert durch Bon-Nr. ${escapeHtml(bonLabel(r.cancelledBy, r.register))}</div>` : "")
+          row(`Bon-Nr. ${escapeHtml(r.no)}`, escapeHtml(fmtDateTimeDe(r.createdAt))) +
+          (r.cancelledBy ? `<div class="center b">Storniert durch Bon-Nr. ${escapeHtml(r.cancelledBy)}</div>` : "")
         );
       case "kassierer":
         return row(`Kassierer: ${escapeHtml(r.cashier)}`, "");
@@ -408,21 +404,17 @@ export function zReportHtml(z: ZSummary, shop: string | ShopInfo, layout: Layout
     if (c !== null) return c;
     switch (blk.type) {
       case "titel":
-        return (
-          `<div class="title">${z.zNo === null ? "X-Bericht (Vorschau)" : `Z-Bericht Nr. ${escapeHtml(z.zNo)}`}</div>` +
-          (z.register ? `<div class="center b">Kasse ${escapeHtml(z.register.label)}</div>` : "")
-        );
+        return `<div class="title">${z.zNo === null ? "X-Bericht (Vorschau)" : `Z-Bericht Nr. ${escapeHtml(z.zNo)}`}</div>`;
       case "zeitraum":
         return (
           row("Von", escapeHtml(z.periodFrom ? fmtDateTimeDe(z.periodFrom) : "Anfang")) +
           row("Bis", escapeHtml(fmtDateTimeDe(z.periodTo))) +
-          (z.zNo !== null ? row("Erstellt", escapeHtml(fmtDateTimeDe(z.createdAt))) : "") +
-          (z.createdBy ? row("Erstellt von", escapeHtml(z.createdBy)) : "")
+          (z.zNo !== null ? row("Erstellt", escapeHtml(fmtDateTimeDe(z.createdAt))) : "")
         );
       case "anzahl":
         return (
           row("Anzahl Bons", String(z.receiptCount)) +
-          row("Bon-Nr.", z.firstReceipt !== null ? `${escapeHtml(bonLabel(z.firstReceipt, z.register))} – ${escapeHtml(bonLabel(z.lastReceipt, z.register))}` : "–") +
+          row("Bon-Nr.", z.firstReceipt !== null ? `${z.firstReceipt} – ${z.lastReceipt}` : "–") +
           row("Anzahl Artikel", String(z.itemCount))
         );
       case "umsatz":
@@ -435,18 +427,9 @@ export function zReportHtml(z: ZSummary, shop: string | ShopInfo, layout: Layout
           row(`Bar (${z.payments.bar.count})`, fmtCents(z.payments.bar.amount)) +
           row(`Karte (${z.payments.karte.count})`, fmtCents(z.payments.karte.amount))
         );
-      case "kassierer":
-        return (
-          `<div class="b">${heading(blk, defs.kassierer)}</div>` +
-          (z.cashiers.length ? z.cashiers.map((c) => row(`${escapeHtml(c.name)} (${c.count})`, fmtCents(c.amount))).join("") : '<div class="muted">–</div>')
-        );
-      case "topArtikel":
-        return (
-          `<div class="b">${heading(blk, defs.topArtikel)}</div>` +
-          (z.topArticles.length
-            ? z.topArticles.map((a, i) => row(`${i + 1}. ${escapeHtml(a.name)}`, `${a.quantity} St. ${fmtCents(a.amount)}`)).join("")
-            : '<div class="muted">–</div>')
-        );
+      case "kassen":
+        if (!z.registers?.length) return "";
+        return `<div class="b">${heading(blk, defs.kassen)}</div>` + z.registers.map((k) => row(`${escapeHtml(k.label)} (${k.count})`, fmtCents(k.amount))).join("");
       case "stornos":
         if (!z.refunds && z.discountTotal === undefined) return "";
         return (
@@ -461,7 +444,6 @@ export function zReportHtml(z: ZSummary, shop: string | ShopInfo, layout: Layout
           `<div class="b">${heading(blk, defs.kassenbestand)}</div>` +
           row("Anfangsbestand", fmtCents(k.opening)) +
           row("Bar-Umsatz", fmtCents(k.cashSales)) +
-          (k.other ?? []).map((o) => row(`Bar ${escapeHtml(o.label)}`, fmtCents(o.amount))).join("") +
           row("Einlagen", fmtCents(k.deposits)) +
           row("Entnahmen", fmtCents(-k.withdrawals)) +
           row("Soll-Bestand", fmtCents(k.expected), "b") +
@@ -620,9 +602,9 @@ export function receiptText(r: Receipt, shop: string | ShopInfo, layout: LayoutB
         return r.register ? textStyled(blk, r.register.label.toUpperCase(), width, { align: "mitte", size: "gross", bold: true }) : [];
       case "bonKopf":
         return [
-          ...(kind !== "verkauf" ? center(wrapText(`${KIND_LABEL[kind].toUpperCase()}${r.refNo ? ` zu Bon-Nr. ${bonLabel(r.refNo, r.register)}` : ""}`, width)).map((x) => ({ ...x, bold: true })) : []),
-          ...textRow(`Bon-Nr. ${bonLabel(r.no, r.register)}`, fmtDateTimeDe(r.createdAt), width),
-          ...(r.cancelledBy ? [{ text: `Storniert durch Bon-Nr. ${bonLabel(r.cancelledBy, r.register)}`, align: "c" as const, bold: true }] : []),
+          ...(kind !== "verkauf" ? center(wrapText(`${KIND_LABEL[kind].toUpperCase()}${r.refNo ? ` zu Bon-Nr. ${r.refNo}` : ""}`, width)).map((x) => ({ ...x, bold: true })) : []),
+          ...textRow(`Bon-Nr. ${r.no}`, fmtDateTimeDe(r.createdAt), width),
+          ...(r.cancelledBy ? [{ text: `Storniert durch Bon-Nr. ${r.cancelledBy}`, align: "c" as const, bold: true }] : []),
         ];
       case "kassierer":
         return textRow(`Kassierer: ${r.cashier}`, "", width);
@@ -670,21 +652,17 @@ export function zReportText(z: ZSummary, shop: string | ShopInfo, layout: Layout
     if (c !== null) return c;
     switch (blk.type) {
       case "titel":
-        return [
-          { text: z.zNo === null ? "X-Bericht (Vorschau)" : `Z-Bericht Nr. ${z.zNo}`, align: "c", bold: true },
-          ...(z.register ? [{ text: `Kasse ${z.register.label}`, align: "c" as const, bold: true }] : []),
-        ];
+        return [{ text: z.zNo === null ? "X-Bericht (Vorschau)" : `Z-Bericht Nr. ${z.zNo}`, align: "c", bold: true }];
       case "zeitraum":
         return [
           ...textRow("Von", z.periodFrom ? fmtDateTimeDe(z.periodFrom) : "Anfang", width),
           ...textRow("Bis", fmtDateTimeDe(z.periodTo), width),
           ...(z.zNo !== null ? textRow("Erstellt", fmtDateTimeDe(z.createdAt), width) : []),
-          ...(z.createdBy ? textRow("Erstellt von", z.createdBy, width) : []),
         ];
       case "anzahl":
         return [
           ...textRow("Anzahl Bons", String(z.receiptCount), width),
-          ...textRow("Bon-Nr.", z.firstReceipt !== null ? `${bonLabel(z.firstReceipt, z.register)} - ${bonLabel(z.lastReceipt, z.register)}` : "-", width),
+          ...textRow("Bon-Nr.", z.firstReceipt !== null ? `${z.firstReceipt} - ${z.lastReceipt}` : "-", width),
           ...textRow("Anzahl Artikel", String(z.itemCount), width),
         ];
       case "umsatz":
@@ -697,13 +675,9 @@ export function zReportText(z: ZSummary, shop: string | ShopInfo, layout: Layout
           ...textRow(`Bar (${z.payments.bar.count})`, fmtCents(z.payments.bar.amount), width),
           ...textRow(`Karte (${z.payments.karte.count})`, fmtCents(z.payments.karte.amount), width),
         ];
-      case "kassierer":
-        return [head(blk, defs.kassierer), ...(z.cashiers.length ? z.cashiers.flatMap((c) => textRow(`${c.name} (${c.count})`, fmtCents(c.amount), width)) : [{ text: "-" }])];
-      case "topArtikel":
-        return [
-          head(blk, defs.topArtikel),
-          ...(z.topArticles.length ? z.topArticles.flatMap((a, i) => textRow(`${i + 1}. ${a.name}`, `${a.quantity} St. ${fmtCents(a.amount)}`, width)) : [{ text: "-" }]),
-        ];
+      case "kassen":
+        if (!z.registers?.length) return [];
+        return [head(blk, defs.kassen), ...z.registers.flatMap((k) => textRow(`${k.label} (${k.count})`, fmtCents(k.amount), width))];
       case "stornos":
         if (!z.refunds && z.discountTotal === undefined) return [];
         return [
@@ -718,7 +692,6 @@ export function zReportText(z: ZSummary, shop: string | ShopInfo, layout: Layout
           head(blk, defs.kassenbestand),
           ...textRow("Anfangsbestand", fmtCents(k.opening), width),
           ...textRow("Bar-Umsatz", fmtCents(k.cashSales), width),
-          ...(k.other ?? []).flatMap((o) => textRow(`Bar ${o.label}`, fmtCents(o.amount), width)),
           ...textRow("Einlagen", fmtCents(k.deposits), width),
           ...textRow("Entnahmen", fmtCents(-k.withdrawals), width),
           ...textRow("Soll-Bestand", fmtCents(k.expected), width, { bold: true }),
