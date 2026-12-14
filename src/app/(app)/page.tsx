@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth";
 import { fmtDate, todayBerlin } from "@/lib/format";
 import ScanBox from "@/components/ScanBox";
 
-export default async function Dashboard({ searchParams }: { searchParams: Promise<{ fehler?: string }> }) {
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ fehler?: string; passwort?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
   const settings = await getSettings();
@@ -36,6 +36,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   return (
     <div className="space-y-6">
+      {sp.passwort === "neu" && <p className="alert-ok">Neues Passwort gespeichert. Du bist angemeldet.</p>}
       {sp.fehler === "keine-berechtigung" && (
         <p className="alert-err">Für diese Seite brauchst du Administrator-Rechte.</p>
       )}

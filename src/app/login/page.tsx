@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { isDatabaseConfigured } from "@/db";
 import DbMissing from "@/components/DbMissing";
 import { getCurrentUser, userCount } from "@/lib/auth";
@@ -20,6 +21,11 @@ export default async function LoginPage() {
           <p className="mt-4 text-sm text-gray-500">Bitte anmelden</p>
         </div>
         <LoginForm />
+        <div className="mt-4 text-center">
+          <Link href="/passwort-vergessen" className="text-sm text-gray-500 hover:text-brand-600 hover:underline">
+            Passwort oder Benutzername vergessen?
+          </Link>
+        </div>
       </div>
     </main>
   );

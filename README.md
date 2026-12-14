@@ -5,6 +5,7 @@ Artikelverwaltung für den Laden mit **EAN-Scan**, **Preis- und Margenkalkulatio
 ## Funktionen
 
 - **Login mit Pflicht-Anmeldung.** Ohne Login sieht man nichts. Es gibt keine offene Registrierung, Passwörter werden mit bcrypt gespeichert und Anmeldeversuche werden protokolliert (keine Sperre nach Fehlversuchen).
+- **Passwort oder Benutzername vergessen?** Link auf der Anmeldeseite. Mit dem Wiederherstellungscode (`RESET_SECRET`, sonst `SETUP_SECRET`) sieht man alle Benutzernamen und setzt für einen Benutzer ein neues Passwort; danach ist man direkt angemeldet.
 - **Rollen:**
   - *Administrator* darf alles.
   - *Mitarbeiter* darf scannen, Artikel anlegen und bearbeiten, Chargen pflegen und Etiketten drucken, aber nichts löschen und keine Benutzer oder Einstellungen ändern.
@@ -69,6 +70,7 @@ Next.js 15 (React 19) · TypeScript · Tailwind CSS · PostgreSQL (Drizzle ORM).
    - Für die Windows-Testkasse: `KASSE_API_KEY` mit mindestens 24 zufälligen Zeichen (siehe „Windows-Kassenprogramm“).
    - Empfohlen: `SERPER_API_KEY` für die **Google-Bildersuche** (Konto auf https://serper.dev, 2.500 Suchen gratis, keine Kreditkarte). Ohne diesen Schlüssel findet die Bildsuche nur Produkte aus den freien Produktdatenbanken.
      Alternativ geht auch `BRAVE_SEARCH_API_KEY` (Brave Search API).
+   - Empfohlen: `RESET_SECRET` mit einem eigenen langen, geheimen Code für „Passwort vergessen“. Ohne ihn gilt dort der `SETUP_SECRET`.
 5. **Deployments → ⋯ → Redeploy** ausführen. Wichtig: Neue Umgebungsvariablen gelten erst nach einem neuen Deployment. Beim Build werden die Datenbanktabellen automatisch angelegt.
 6. Die Seite öffnen (`https://dein-projekt.vercel.app`). Du landest auf **Ersteinrichtung**: Dort den `SETUP_SECRET` eingeben und dein Admin-Konto anlegen.
    Danach ist die Einrichtungsseite gesperrt, solange es Benutzer gibt.
