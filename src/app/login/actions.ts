@@ -5,7 +5,6 @@ import {
   createSession,
   destroySession,
   getClientIp,
-  isLoginBlocked,
   recordLoginAttempt,
   verifyCredentials,
 } from "@/lib/auth";
@@ -18,9 +17,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   if (!username || !password) return { error: "Bitte Benutzername und Passwort eingeben." };
 
   const ip = await getClientIp();
-  if (await isLoginBlocked(username, ip)) {
-    return { error: "Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen." };
-  }
+  // Keine Sperre nach Fehlversuchen (auf Wunsch entfernt) – Versuche werden nur protokolliert
   const user = await verifyCredentials(username, password);
   await recordLoginAttempt(username, ip, !!user);
   if (!user) return { error: "Benutzername oder Passwort ist falsch." };

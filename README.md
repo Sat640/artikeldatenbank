@@ -4,7 +4,7 @@ Artikelverwaltung für den Laden mit **EAN-Scan**, **Preis- und Margenkalkulatio
 
 ## Funktionen
 
-- **Login mit Pflicht-Anmeldung.** Ohne Login sieht man nichts. Es gibt keine offene Registrierung, Passwörter werden mit bcrypt gespeichert und nach 5 Fehlversuchen wird der Login für 15 Minuten gesperrt.
+- **Login mit Pflicht-Anmeldung.** Ohne Login sieht man nichts. Es gibt keine offene Registrierung, Passwörter werden mit bcrypt gespeichert und Anmeldeversuche werden protokolliert (keine Sperre nach Fehlversuchen).
 - **Rollen:**
   - *Administrator* darf alles.
   - *Mitarbeiter* darf scannen, Artikel anlegen und bearbeiten, Chargen pflegen und Etiketten drucken, aber nichts löschen und keine Benutzer oder Einstellungen ändern.

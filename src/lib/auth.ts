@@ -91,32 +91,7 @@ export async function requireAdmin(): Promise<SessionUser> {
   return user;
 }
 
-// ---- Schutz gegen Passwort-Ausprobieren ----
-const WINDOW_MIN = 15;
-const MAX_FAILS_PER_USER = 5;
-const MAX_FAILS_PER_IP = 20;
-
-export async function isLoginBlocked(username: string, ip: string) {
-  const since = sql`now() - interval '${sql.raw(String(WINDOW_MIN))} minutes'`;
-  const [byUser] = await db
-    .select({ n: count() })
-    .from(loginAttempts)
-    .where(
-      and(
-        eq(loginAttempts.username, username),
-        eq(loginAttempts.success, false),
-        gt(loginAttempts.createdAt, since),
-      ),
-    );
-  const [byIp] = await db
-    .select({ n: count() })
-    .from(loginAttempts)
-    .where(
-      and(eq(loginAttempts.ip, ip), eq(loginAttempts.success, false), gt(loginAttempts.createdAt, since)),
-    );
-  return byUser.n >= MAX_FAILS_PER_USER || byIp.n >= MAX_FAILS_PER_IP;
-}
-
+// ---- Anmeldeversuche protokollieren (keine Sperre) ----
 export async function recordLoginAttempt(username: string, ip: string, success: boolean) {
   await db.insert(loginAttempts).values({ username, ip, success });
   // alte Einträge gelegentlich aufräumen
