@@ -7,14 +7,19 @@ import { loginAttempts, sessions, users } from "@/db/schema";
 import { createSession, hashPassword, validatePassword } from "@/lib/auth";
 import { keysMatch } from "@/lib/apikey";
 
+/** Leerzeichen und versehentlich mitkopierte Anführungszeichen am Rand entfernen */
+function cleanCode(v: string | undefined) {
+  return (v ?? "").trim().replace(/^["'„“”‚‘’`]+|["'„“”‚‘’`]+$/g, "").trim();
+}
+
 /** Wiederherstellungscode: RESET_SECRET, sonst der Einrichtungs-Code SETUP_SECRET */
 function resetSecret() {
-  return process.env.RESET_SECRET?.trim() || process.env.SETUP_SECRET?.trim() || "";
+  return cleanCode(process.env.RESET_SECRET) || cleanCode(process.env.SETUP_SECRET);
 }
 
 async function codeOk(code: string) {
   const secret = resetSecret();
-  const ok = !!secret && keysMatch(code.trim(), secret);
+  const ok = !!secret && keysMatch(cleanCode(code), secret);
   // falscher Code: kurz warten, damit Ausprobieren mühsam bleibt
   if (!ok) await new Promise((r) => setTimeout(r, 1000));
   return ok;
