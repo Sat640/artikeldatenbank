@@ -114,6 +114,22 @@ function Root() {
     return () => clearInterval(t);
   }, [reload, sync]);
 
+  // Internet weg: sofort rot „Offline“; Internet wieder da: gleich neu verbinden
+  useEffect(() => {
+    const off = () => setSyncStatus({ type: "offline", text: "Keine Internetverbindung" });
+    const on = () => {
+      getSettings().then((s) => {
+        if (s.url && s.apiKey) sync();
+      });
+    };
+    window.addEventListener("offline", off);
+    window.addEventListener("online", on);
+    return () => {
+      window.removeEventListener("offline", off);
+      window.removeEventListener("online", on);
+    };
+  }, [sync]);
+
   // Darstellung: Hell/Dunkel und Schriftgröße
   useEffect(() => {
     const mq = window.matchMedia?.("(prefers-color-scheme: dark)");

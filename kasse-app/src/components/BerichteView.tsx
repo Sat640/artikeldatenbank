@@ -93,6 +93,7 @@ export default function BerichteView({ openId }: { openId: number | null }) {
   const [counting, setCounting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [opening, setOpening] = useState<number | null>(null);
+  const [lockAfterOpening, setLockAfterOpening] = useState(false);
 
   const load = useCallback(async () => {
     const [xp, list] = await Promise.all([xPreview(app.user.name), listZReports()]);
@@ -119,7 +120,11 @@ export default function BerichteView({ openId }: { openId: number | null }) {
         setDetail({ id: r.id, z });
         if (z && s.printMode !== "nie") printZ(z, s);
         app.bump();
-        if (s.askOpening) setOpening(0);
+        // Tagesabschluss fertig: Kasse sperren (vorher ggf. noch das Wechselgeld für morgen buchen)
+        if (s.askOpening) {
+          setLockAfterOpening(true);
+          setOpening(0);
+        } else app.lock();
       }
     } finally {
       setBusy(false);
@@ -263,7 +268,17 @@ export default function BerichteView({ openId }: { openId: number | null }) {
       )}
 
       {counting && x?.cash && <CountDialog expected={x.cash.expected} confirmLabel="Z-Bericht erstellen" onClose={() => setCounting(false)} onDone={create} />}
-      {opening !== null && <OpeningDialog onClose={() => setOpening(null)} />}
+      {opening !== null && (
+        <OpeningDialog
+          onClose={() => {
+            setOpening(null);
+            if (lockAfterOpening) {
+              setLockAfterOpening(false);
+              app.lock();
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

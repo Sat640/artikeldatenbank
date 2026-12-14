@@ -1,7 +1,9 @@
-import { ArrowLeft, Delete, House, Lock, LogIn, ShieldCheck, User as UserIcon } from "lucide-react";
+import { ArrowLeft, Delete, House, Lock, LogIn, Power, RotateCcw, ShieldCheck, User as UserIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { fmtClock, fmtDay, useNow } from "../lib/useNow";
+import { powerAction, type PowerAction } from "../lib/system";
 import { DEFAULT_PIN, ROLE_LABEL, login, type User } from "../lib/users";
+import { Modal, useToast } from "./ui";
 
 const initials = (n: string) =>
   n
@@ -33,6 +35,8 @@ export default function LoginView({
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [power, setPower] = useState<PowerAction | null>(null);
+  const toast = useToast();
 
   const submit = useCallback(
     async (p: string) => {
@@ -51,7 +55,7 @@ export default function LoginView({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!selected) return;
+      if (!selected || power) return;
       if (/^\d$/.test(e.key) || ["Backspace", "Enter", "Escape"].includes(e.key)) e.preventDefault();
       if (/^\d$/.test(e.key)) {
         setError(null);
@@ -65,7 +69,7 @@ export default function LoginView({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selected, pin, submit, onCancel]);
+  }, [selected, pin, submit, onCancel, power]);
 
   const press = (k: string) => {
     setError(null);
@@ -166,8 +170,53 @@ export default function LoginView({
               <ArrowLeft size={16} /> Zurück zur Kasse
             </button>
           )}
+          {!home && (
+            <div className="mt-6 flex justify-center gap-2" aria-label="PC">
+              <button type="button" className="btn" onClick={() => setPower("neustart")}>
+                <RotateCcw size={16} /> PC neu starten
+              </button>
+              <button type="button" className="btn" onClick={() => setPower("herunterfahren")}>
+                <Power size={16} /> PC herunterfahren
+              </button>
+            </div>
+          )}
         </div>
       </div>
+
+      {power && (
+        <Modal
+          title={power === "neustart" ? "PC neu starten?" : "PC herunterfahren?"}
+          icon={power === "neustart" ? RotateCcw : Power}
+          onClose={() => setPower(null)}
+          footer={
+            <>
+              <button type="button" className="btn btn-lg" onClick={() => setPower(null)}>
+                Abbrechen
+              </button>
+              <button
+                type="button"
+                className="btn btn-lg bg-red-600 text-white hover:bg-red-700"
+                autoFocus
+                onClick={async () => {
+                  try {
+                    await powerAction(power);
+                  } catch (e) {
+                    toast("err", String(e).replace(/^Error:\s*/, ""));
+                    setPower(null);
+                  }
+                }}
+              >
+                {power === "neustart" ? <RotateCcw size={16} /> : <Power size={16} />} {power === "neustart" ? "Neu starten" : "Herunterfahren"}
+              </button>
+            </>
+          }
+        >
+          <p className="text-base text-gray-700">
+            Die Kasse wird beendet und der Computer {power === "neustart" ? "startet neu" : "schaltet sich aus"}. Alle Verkäufe sind bereits gespeichert. Ein nicht abgeschlossener Warenkorb geht
+            verloren.
+          </p>
+        </Modal>
+      )}
     </div>
   );
 }

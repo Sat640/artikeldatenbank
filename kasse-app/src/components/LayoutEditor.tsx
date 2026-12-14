@@ -48,7 +48,7 @@ export const SAMPLE_SERVICE_RECEIPT: Receipt = {
   payment: "bar",
   given: 2000,
   change: 2000 - 1500,
-  lines: [L("Augenbrauen zupfen", 1, 1200, 0, 19, 0), L("Augenbrauen färben", 1, 300, 0, 19, 0)].map((l) => ({ ...l, articleId: null })),
+  lines: [L("Augenbrauen", 1, 700, 0, 19, 0), L("Augenbrauen", 1, 500, 0, 19, 0)].map((l) => ({ ...l, articleId: null })),
   zReportNo: null,
 };
 const SAMPLE_SALES: ZSale[] = [

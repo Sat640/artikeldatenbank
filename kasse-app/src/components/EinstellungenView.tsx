@@ -697,7 +697,7 @@ function ServiceLayoutSection() {
   return (
     <div className="space-y-4">
       <p className="alert-info">
-        Dieser Bon kommt in der Kasse <strong>Augenbrauen</strong> heraus und wird beim Personal eingelöst. Die Service-Buttons werden direkt in der Kasse angelegt (unten links auf „Augenbrauen“ wechseln, dann „Buttons bearbeiten“).
+        Dieser Bon kommt in der Kasse <strong>Augenbrauen</strong> heraus und wird beim Personal eingelöst. In der Kasse unten links auf „Augenbrauen“ wechseln, den Preis eintippen (700 = 7,00 €) und auf den Button „Augenbrauen“ tippen.
       </p>
       <LayoutEditor key="service" kind="bon" layout={app.settings.serviceLayout} defaults={SERVICE_LAYOUT} sample={SAMPLE_SERVICE_RECEIPT} shop={app.settings.shop} onSave={save} />
     </div>

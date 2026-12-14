@@ -388,3 +388,28 @@ export function ParkedDialog({ onResume, onDelete, onClose }: { onResume: (p: Pa
     </Modal>
   );
 }
+
+/** Aktuellen (noch nicht abgeschlossenen) Bon löschen – mit Bestätigung */
+export function ClearBonDialog({ count, total, onClose, onConfirm }: { count: number; total: number; onClose: () => void; onConfirm: () => void }) {
+  return (
+    <Modal
+      title="Aktuellen Bon löschen?"
+      icon={Trash2}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn btn-lg" onClick={onClose}>
+            Abbrechen
+          </button>
+          <button type="button" className="btn btn-lg bg-red-600 text-white hover:bg-red-700" onClick={onConfirm} autoFocus>
+            <Trash2 size={16} /> Bon löschen
+          </button>
+        </>
+      }
+    >
+      <p className="text-base text-gray-700">
+        Alle {count} Artikel im Warenkorb über <strong className="tabular-nums">{fmtCents(total)}</strong> werden entfernt. Es wird kein Bon gespeichert oder gedruckt.
+      </p>
+    </Modal>
+  );
+}

@@ -14,14 +14,16 @@ Download des fertigen Installers und Einrichtung: siehe Abschnitt „Testkasse�
 | `src/ui/` | Seitenleiste (`Shell`), Anmeldung mit PIN (`LoginView`), Bausteine wie Dialog, Meldungen, Umschalter (`ui.tsx`) |
 | `src/components/HomeView.tsx` | Start mit Logo, Kacheln und Tageszahlen |
 | `src/components/KasseView.tsx`, `KasseDialogs.tsx`, `Numpad.tsx` | Kasse: Schnelltasten, Warenkorb, Rabatte, freier Artikel, Leergut, Parken, Bezahlen |
-| `src/components/ServiceGrid.tsx` | Service-Buttons der Augenbrauen-Kasse |
-| `src/components/BonsView.tsx` | Bonhistorie (Verkauf/Augenbrauen getrennt) mit Filtern, Storno und Retoure |
+| `src/components/SearchDialog.tsx` | Artikelsuche: alle Artikel A–Z mit Fotos und Bildschirmtastatur |
+| `src/components/BonsView.tsx` | Bonhistorie (Verkauf/Augenbrauen getrennt) mit Filtern, Positionen löschen, Storno und Retoure |
 | `src/components/BerichteView.tsx` | X-/Z-Bericht für den Standort, Kassensturz |
 | `src/components/KassenbuchView.tsx` | Anfangsbestand, Einlagen, Entnahmen |
 | `src/components/StatistikView.tsx` | Kennzahlen und Diagramm |
 | `src/components/ArtikelView.tsx` | Artikel aus der Artikeldatenbank |
 | `src/components/EinstellungenView.tsx` | alle Einstellungen |
 | `src/lib/update.ts`, `src/components/UpdateDialog.tsx`, `src-tauri/src/updater.rs` | Update über GitHub-Releases (prüfen, laden, Prüfsumme, installieren) |
+| `src/ui/ServerStatus.tsx` | Anzeige Online (grün) / Offline (rot), Klick synchronisiert |
+| `src/lib/system.ts`, `src-tauri/src/system.rs` | PC neu starten / herunterfahren vom Sperrbildschirm |
 | `src/lib/store.ts` | Verkäufe, Storno/Retoure, Kassenbuch, Z-Berichte, Export, Datensicherung |
 | `src/lib/settings.ts`, `src/lib/users.ts` | Einstellungen, Rechte, Benutzer mit PIN |
 | `src/lib/db.ts` | SQLite über Tauri (Rust) bzw. sql.js in der Browser-Vorschau, inkl. Migrationen |

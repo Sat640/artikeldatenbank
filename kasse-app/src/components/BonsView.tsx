@@ -5,7 +5,7 @@ import { fmtDateTimeDe } from "@shared/kassedruck";
 import { useApp } from "../lib/app";
 import { datedName, saveTextFile } from "../lib/files";
 import { drawerFor, openDrawer, printReceipt, receiptDoc } from "../lib/print";
-import { createRefund, deleteSale, exportSalesCsv, getReceipt, listCashierNames, listSales, refundable, type RefundLine, type SaleFilter, type SaleListRow } from "../lib/store";
+import { createRefund, deleteSale, deleteSaleItem, exportSalesCsv, getReceipt, listCashierNames, listSales, refundable, type RefundLine, type SaleFilter, type SaleListRow } from "../lib/store";
 import { EmptyState, Modal, PageHeader, Segmented, useToast } from "../ui/ui";
 import BonPreview from "./BonPreview";
 
@@ -252,7 +252,6 @@ export default function BonsView({ openId }: { openId: number | null }) {
                   className="btn btn-sm ml-auto text-red-600"
                   title="Nur für Testdaten"
                   onClick={async () => {
-                    if (!confirm(`Bon-Nr. ${detail.no} endgültig löschen? Die nachfolgenden Bons rücken eine Nummer auf, damit keine Lücke entsteht. Nur für Testdaten – für echte Verkäufe „Stornieren“ verwenden.`)) return;
                     await deleteSale(detail.no);
                     setDetail(null);
                     app.bump();
@@ -263,6 +262,45 @@ export default function BonsView({ openId }: { openId: number | null }) {
                 </button>
               )}
             </div>
+            <section aria-label="Positionen" data-testid="bon-positionen">
+              <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">Positionen</h3>
+              <ol className="divide-y divide-gray-100 rounded-lg border border-gray-200">
+                {detail.lines.map((l, i) => (
+                  <li key={`${detail.no}-${i}-${l.name}`} className="flex items-center gap-2 px-2.5 py-2 text-sm" data-testid="bon-position">
+                    <span className="w-6 shrink-0 text-right font-mono text-xs text-gray-400">{i + 1}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-medium text-slate-900">{l.name}</div>
+                      <div className="text-xs text-gray-500 tabular-nums">
+                        {l.quantity} × {fmtCents(l.unitPrice + l.deposit)}
+                        {l.discount ? ` · Rabatt ${fmtCents(l.discount)}` : ""}
+                      </div>
+                    </div>
+                    <span className={`shrink-0 font-semibold tabular-nums ${lineTotal(l) < 0 ? "text-red-600" : "text-slate-900"}`}>{fmtCents(lineTotal(l))}</span>
+                    {app.user.role === "admin" && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm shrink-0 px-2 text-red-600"
+                        aria-label={`Position ${i + 1} löschen`}
+                        title="Position löschen"
+                        onClick={async () => {
+                          const no = detail.no;
+                          const r = await deleteSaleItem(no, i);
+                          setDetail(r);
+                          app.bump();
+                          toast("ok", r ? `Position gelöscht, Bon ${no} neu berechnet.` : "Letzte Position gelöscht – Bon entfernt, Bon-Nummern neu durchnummeriert.");
+                        }}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ol>
+              <div className="mt-1.5 flex justify-between px-1 text-sm font-semibold text-slate-900">
+                <span>Summe</span>
+                <span className="tabular-nums">{fmtCents(saleTotals(detail.lines).total)}</span>
+              </div>
+            </section>
             <BonPreview doc={receiptDoc(detail, app.settings)} title={`Bon ${detail.no}`} printLabel="Bon drucken" onPrint={() => printReceipt(detail, app.settings, 1)} />
           </div>
         </aside>

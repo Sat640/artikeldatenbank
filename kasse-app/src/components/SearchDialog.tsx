@@ -1,7 +1,9 @@
 import { ArrowBigUp, Delete, Image as ImageIcon, Search, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { fmtCents, type KasseArticle } from "@shared/kasse";
-import { searchArticles } from "../lib/store";
+import { articlesAlphabetical, letterGroup } from "../lib/store";
+
+const STEP = 120; // so viele Karten auf einmal; beim Scrollen kommen weitere dazu
 
 /** Tastenbelegung der Bildschirmtastatur (deutsches Layout) */
 const ROWS = [
@@ -48,10 +50,8 @@ function ArticleCard({ a, onPick }: { a: KasseArticle; onPick: () => void }) {
         )}
       </div>
       <div className="flex flex-1 flex-col border-t border-gray-100 p-2.5">
-        <div className="line-clamp-2 text-sm leading-tight font-medium text-slate-900">
-          {a.brand ? <span className="text-gray-500">{a.brand} </span> : null}
-          {a.name}
-        </div>
+        <div className="line-clamp-2 text-sm leading-tight font-semibold text-slate-900">{a.name}</div>
+        {a.brand && <div className="truncate text-xs text-gray-500">{a.brand}</div>}
         <div className="mt-auto pt-1.5 text-base font-semibold text-slate-900 tabular-nums">
           {fmtCents(a.price)}
           {a.deposit > 0 && <span className="text-xs font-normal text-gray-500"> + {fmtCents(a.deposit)} Pfand</span>}
@@ -67,8 +67,11 @@ export default function SearchDialog({ onPick, onClose, multiplier }: { onPick: 
   const [q, setQ] = useState("");
   const [shift, setShift] = useState(false);
   const [results, setResults] = useState<KasseArticle[]>([]);
-  const [searched, setSearched] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [shown, setShown] = useState(STEP);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const moreRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     requestAnimationFrame(() => inputRef.current?.focus());
@@ -77,17 +80,28 @@ export default function SearchDialog({ onPick, onClose, multiplier }: { onPick: 
   useEffect(() => {
     let cancelled = false;
     const t = setTimeout(async () => {
-      const r = await searchArticles(q, { minLength: 1, limit: 60 }).catch(() => []);
+      const r = await articlesAlphabetical(q).catch(() => []);
       if (!cancelled) {
         setResults(r);
-        setSearched(q.trim().length > 0);
+        setShown(STEP);
+        setLoaded(true);
+        listRef.current?.scrollTo({ top: 0 });
       }
-    }, 120);
+    }, q ? 120 : 0);
     return () => {
       cancelled = true;
       clearTimeout(t);
     };
   }, [q]);
+
+  // Weitere Artikel nachladen, sobald das Ende der Liste sichtbar wird
+  useEffect(() => {
+    const el = moreRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver((e) => e[0]?.isIntersecting && setShown((n) => n + STEP), { root: listRef.current, rootMargin: "400px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [results, shown]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -134,22 +148,36 @@ export default function SearchDialog({ onPick, onClose, multiplier }: { onPick: 
           </button>
         </div>
 
-        {/* Ergebnisse mit Fotos */}
-        <div className="min-h-0 flex-1 overflow-y-auto p-4" data-testid="suchergebnisse">
-          {!q.trim() ? (
+        {/* Alle Artikel alphabetisch (Zahlen zuerst, dann A–Z), mit Fotos */}
+        <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto p-4" data-testid="suchergebnisse">
+          {results.length ? (
+            <>
+              <p className="mb-2 text-sm text-gray-500">
+                {results.length} Artikel
+                {q.trim() ? ` mit „${q.trim()}“` : ""} · alphabetisch · ein Tipp legt den Artikel in den Warenkorb
+              </p>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-3">
+                {results.slice(0, shown).map((a, i, list) => {
+                  const g = letterGroup(a.name);
+                  return (
+                    <Fragment key={a.id}>
+                      {(i === 0 || letterGroup(list[i - 1].name) !== g) && (
+                        <h3 className="col-span-full mt-2 border-b border-gray-200 pb-1 text-lg font-bold text-slate-700 first:mt-0" data-testid="buchstabe">
+                          {g}
+                        </h3>
+                      )}
+                      <ArticleCard a={a} onPick={() => onPick(a)} />
+                    </Fragment>
+                  );
+                })}
+              </div>
+              {shown < results.length && <div ref={moreRef} className="h-10" aria-hidden />}
+            </>
+          ) : loaded ? (
             <div className="flex h-full flex-col items-center justify-center text-center text-gray-500">
               <Search size={40} className="mb-3 text-gray-300" />
-              <p className="text-lg">Suchbegriff über die Tastatur unten eingeben.</p>
-              <p className="text-sm">Ein Tipp auf einen Artikel legt ihn in den Warenkorb.</p>
+              <p className="text-lg">{q.trim() ? "Kein Artikel gefunden." : "Noch keine Artikel vorhanden. Bitte zuerst synchronisieren."}</p>
             </div>
-          ) : results.length ? (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-3">
-              {results.map((a) => (
-                <ArticleCard key={a.id} a={a} onPick={() => onPick(a)} />
-              ))}
-            </div>
-          ) : searched ? (
-            <p className="py-10 text-center text-lg text-gray-500">Kein Artikel gefunden.</p>
           ) : null}
         </div>
 

@@ -12,6 +12,7 @@ use std::sync::Mutex;
 use tauri::Manager;
 
 mod printer;
+mod system;
 mod updater;
 
 /// Datenbankschema; dieselbe Datei nutzt auch die Browser-Vorschau (sql.js).
@@ -178,7 +179,7 @@ pub fn run() {
             app.manage(Db(Mutex::new(conn)));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![db_select, db_batch, write_text_file, read_text_file, save_backup, printer::list_printers, printer::print_raw, updater::update_check, updater::update_install])
+        .invoke_handler(tauri::generate_handler![db_select, db_batch, write_text_file, read_text_file, save_backup, printer::list_printers, printer::print_raw, updater::update_check, updater::update_install, system::system_power])
         .run(tauri::generate_context!())
         .expect("Testkasse konnte nicht gestartet werden");
 }

@@ -4,7 +4,6 @@ import {
   Banknote,
   CheckCircle2,
   ChevronLeft,
-  CloudOff,
   CreditCard,
   House,
   Lock,
@@ -15,7 +14,6 @@ import {
   Printer,
   Receipt as ReceiptIcon,
   Recycle,
-  RefreshCw,
   Scissors,
   Search,
   Settings,
@@ -51,14 +49,17 @@ import { drawerFor, openDrawer, printReceipt } from "../lib/print";
 import { completeSale, deleteParked, hotkeysWithArticles, lastReceipt, listParked, lookupByEan, parkSale, type CartLine, type HotkeyColor, type HotkeyWithArticle } from "../lib/store";
 import { fmtClock, fmtDay, useNow } from "../lib/useNow";
 import { beep, keepFocus, useToast } from "../ui/ui";
-import { DiscountDialog, FreeItemDialog, LeergutDialog, ParkedDialog, PriceDialog } from "./KasseDialogs";
+import { ClearBonDialog, DiscountDialog, FreeItemDialog, LeergutDialog, ParkedDialog, PriceDialog } from "./KasseDialogs";
 import Numpad, { type PadKey } from "./Numpad";
 import SearchDialog from "./SearchDialog";
-import ServiceGrid from "./ServiceGrid";
-import { SERVICE_VAT, type Service } from "../lib/settings";
+import ServerStatus from "../ui/ServerStatus";
+
+/** Augenbrauen: ein Button, Preis wird vorher eingetippt (700 = 7,00 €); MwSt immer 19 % */
+const SERVICE_NAME = "Augenbrauen";
+const SERVICE_VAT = 19;
 
 type Mode = "sale" | "pay" | "done";
-type Dialog = "rabatt" | "bonrabatt" | "preis" | "frei" | "leergut" | "parked" | "suche" | null;
+type Dialog = "rabatt" | "bonrabatt" | "preis" | "frei" | "leergut" | "parked" | "suche" | "bonLoeschen" | null;
 
 export const HOTKEY_CLASS: Record<HotkeyColor, string> = {
   blau: "bg-blue-600 text-white hover:bg-blue-700 border-blue-700",
@@ -299,17 +300,17 @@ export default function KasseView({ active, register = "verkauf", onRegister }: 
     if (mode === "pay") return void finish();
     if (mode === "done") {
       reset();
-      if (code) lookup(code);
+      if (code) {
+        if (svc) setInput(input); // eingetippter Preis bleibt für den nächsten Bon stehen
+        else lookup(code);
+      }
       return focusInput();
     }
     if (!code) {
       if (lines.length) setMsg({ type: "info", text: "Zum Bezahlen BAR oder KARTE drücken." });
       return;
     }
-    if (svc) {
-      setInput("");
-      return setMsg({ type: "err", text: "In der Augenbrauen-Kasse wird nichts gescannt – bitte einen Service-Button antippen." });
-    }
+    if (svc) return setMsg({ type: "info", text: `Jetzt auf „${SERVICE_NAME}“ tippen, um ${input} € zu buchen.` });
     if (code.includes(",")) return setMsg({ type: "err", text: "Für einen Betrag ohne Artikel „Freier Artikel“ nutzen. Für Artikel bitte die EAN eingeben." });
     setInput("");
     lookup(code);
@@ -331,15 +332,16 @@ export default function KasseView({ active, register = "verkauf", onRegister }: 
   const onKey = (k: PadKey) => {
     if (k === "enter") onEnter();
     else if (k === "x") {
-      if (mode === "sale") onMultiply();
+      if (svc) setMsg({ type: "info", text: `Jede Buchung ist eine eigene Zeile – einfach erneut auf „${SERVICE_NAME}“ tippen.` });
+      else if (mode === "sale") onMultiply();
     } else if (k === "C") {
       if (input) setInput("");
       else {
         setMultiplier(null);
         setMsg(null);
       }
-    } else if (mode === "pay") {
-      // Beträge: Ziffern laufen in die Cent-Stellen (1010 → 10,10)
+    } else if (mode === "pay" || svc) {
+      // Beträge (auch der Preis in der Augenbrauen-Kasse): Ziffern laufen in die Cent-Stellen (1010 → 10,10)
       if (k === "back") setInput((i) => centsInputText(i.slice(0, -1)));
       else if (k !== ",") setInput((i) => centsInputText(i + k));
     } else if (k === "back") setInput((i) => i.slice(0, -1));
@@ -400,26 +402,28 @@ export default function KasseView({ active, register = "verkauf", onRegister }: 
     else toast("info", "Es gibt noch keinen Bon.");
   };
 
-  /** Service-Button der Augenbrauen-Kasse: gleicher Service erhöht die Menge */
-  const addService = (x: Service) => {
-    const qty = multiplier ?? 1;
+  /** Augenbrauen-Button: Preis aus der Eingabe (700 = 7,00 €), jede Buchung eine eigene Zeile */
+  const servicePrice = svc && mode !== "pay" ? amountFromInput(input) : null;
+  const addService = () => {
+    const price = amountFromInput(input);
+    if (price === null || price <= 0) {
+      sound(false);
+      setMsg({ type: "err", text: `Erst den Preis eintippen (z. B. 700 = 7,00 €), dann auf „${SERVICE_NAME}“ tippen.` });
+      return focusInput();
+    }
     const base = mode === "done" ? [] : lines;
     if (mode === "done") {
       setCartDiscount(null);
       setReceipt(null);
       setPrintAsked(false);
     }
-    const i = base.findIndex((l) => l.free && l.articleId === null && l.name === x.name && l.unitPrice === x.price && !l.discountRule);
-    const next: CartLine[] =
-      i >= 0
-        ? base.map((l, j) => (j === i ? { ...l, quantity: Math.min(MAX_QUANTITY, l.quantity + qty) } : l))
-        : [...base, { articleId: null, ean: null, name: x.name, quantity: qty, unitPrice: x.price, deposit: 0, vatRate: SERVICE_VAT, free: true, discountRule: null }];
     setMode("sale");
     setPayment("bar");
-    setLines(next);
+    setLines([...base, { articleId: null, ean: null, name: SERVICE_NAME, quantity: 1, unitPrice: price, deposit: 0, vatRate: SERVICE_VAT, free: true, discountRule: null }]);
     setSelected(null);
     setMultiplier(null);
-    setMsg({ type: "ok", text: `${qty > 1 ? `${qty} × ` : ""}${x.name} – ${fmtCents(x.price)}` });
+    setInput("");
+    setMsg({ type: "ok", text: `${SERVICE_NAME} – ${fmtCents(price)}` });
     sound(true);
     focusInput();
   };
@@ -437,7 +441,19 @@ export default function KasseView({ active, register = "verkauf", onRegister }: 
                   <ActionButton icon={Banknote} label="Schublade" onClick={() => void openDrawer(s)} disabled={!can("kassenbuch")} title="Kassenschublade öffnen" />
                   <ActionButton icon={Printer} label="Letzter Bon" onClick={printLast} />
                 </div>
-                <ServiceGrid services={s.services} canEdit={isAdmin} onPick={addService} onSave={(list) => app.save({ services: JSON.stringify(list) })} />
+                <button
+                  type="button"
+                  onMouseDown={keepFocus}
+                  onClick={addService}
+                  data-testid="augenbrauen-button"
+                  className={`flex h-48 w-full max-w-md flex-col justify-between rounded-2xl border p-5 text-left shadow-sm transition select-none active:scale-[0.98] ${HOTKEY_CLASS.lila}`}
+                >
+                  <span className="flex items-center gap-2 text-2xl font-bold">
+                    <Scissors size={26} /> {SERVICE_NAME}
+                  </span>
+                  <span className="text-4xl font-bold tabular-nums">{servicePrice !== null && servicePrice > 0 ? fmtCents(servicePrice) : "Preis eintippen"}</span>
+                </button>
+                <p className="text-sm text-gray-500">Preis über den Nummernblock eintippen (700 = 7,00 €) und auf „{SERVICE_NAME}“ tippen. Jede Buchung wird eine eigene Zeile auf dem Bon, MwSt 19 %.</p>
               </div>
             )}
 
@@ -708,7 +724,7 @@ export default function KasseView({ active, register = "verkauf", onRegister }: 
                       Automatisch zurück zum Verkauf in {returnLeft} s
                     </p>
                   ) : (
-                    <p className="text-xs text-gray-500">{svc ? "Oder einfach den nächsten Service antippen." : "Oder einfach den nächsten Artikel scannen bzw. eine Schnelltaste drücken."}</p>
+                    <p className="text-xs text-gray-500">{svc ? "Für den nächsten Kunden auf „Neuer Verkauf“ tippen." : "Oder einfach den nächsten Artikel scannen bzw. eine Schnelltaste drücken."}</p>
                   )}
                 </div>
               </div>
@@ -737,15 +753,24 @@ export default function KasseView({ active, register = "verkauf", onRegister }: 
                 ))}
               </div>
             )}
+            <button
+              type="button"
+              onMouseDown={keepFocus}
+              className="btn border-red-900/60 bg-red-950/40 px-3 text-red-200 hover:bg-red-900/60 disabled:opacity-40"
+              onClick={() => setDialog("bonLoeschen")}
+              disabled={!lines.length || mode === "done"}
+              title="Aktuellen Bon löschen"
+            >
+              <Trash2 size={16} /> Bon löschen
+            </button>
             <span className="ml-2 text-xs">Kassierer</span>
             <span className="font-semibold text-white">{app.user.name}</span>
             <button type="button" className="btn btn-sm border-ink-line bg-ink-soft text-white hover:bg-ink-line" onClick={app.lock} title="Kasse sperren (F12)">
               <Lock size={14} /> Sperren
             </button>
-            <button type="button" className="btn btn-sm ml-1 border-ink-line bg-ink-soft text-white hover:bg-ink-line" onClick={app.sync} disabled={app.syncing} title={app.syncStatus?.text ?? "Synchronisieren"}>
-              {app.syncStatus?.type === "offline" ? <CloudOff size={14} className="text-amber-300" /> : <RefreshCw size={14} className={app.syncing ? "animate-spin" : ""} />}
-              {app.syncing ? "Sync …" : app.syncStatus?.type === "offline" ? "Offline" : app.syncStatus?.type === "err" ? "Sync-Fehler" : `${app.articleCount} Artikel`}
-            </button>
+            <span className="ml-1">
+              <ServerStatus dark />
+            </span>
             <div className="ml-auto text-right leading-tight tabular-nums">
               <div className="text-lg font-semibold text-white">{fmtClock(now)}</div>
               <div className="text-xs">{fmtDay(now)}</div>
@@ -769,7 +794,7 @@ export default function KasseView({ active, register = "verkauf", onRegister }: 
             ) : lines.length === 0 ? (
               <div className="flex flex-col items-center px-6 py-10 text-center text-sm text-gray-500">
                 <ShoppingCart size={28} className="mb-2 text-gray-300" />
-                {svc ? "Service-Button antippen." : "Artikel scannen, EAN eintippen oder Schnelltaste drücken."}
+                {svc ? `Preis eintippen und auf „${SERVICE_NAME}“ tippen.` : "Artikel scannen, EAN eintippen oder Schnelltaste drücken."}
               </div>
             ) : (
               <ul className="divide-y divide-gray-100">
@@ -848,7 +873,7 @@ export default function KasseView({ active, register = "verkauf", onRegister }: 
               <input
                 ref={inputRef}
                 value={input}
-                onChange={(e) => setInput(mode === "pay" ? centsInputText(e.target.value) : e.target.value.replace(/[^0-9,.\s]/g, "").replace(".", ",").slice(0, 20))}
+                onChange={(e) => setInput(mode === "pay" || svc ? centsInputText(e.target.value) : e.target.value.replace(/[^0-9,.\s]/g, "").replace(".", ",").slice(0, 20))}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
@@ -872,7 +897,7 @@ export default function KasseView({ active, register = "verkauf", onRegister }: 
                 autoComplete="off"
                 autoFocus
                 aria-label="Eingabe"
-                placeholder={mode === "pay" && payment !== "karte" ? "0,00" : svc ? "" : "EAN"}
+                placeholder={(mode === "pay" && payment !== "karte") || svc ? "0,00" : "EAN"}
               />
               <div className={`mt-0.5 min-h-5 truncate text-sm ${msg?.type === "err" ? "text-red-600" : msg?.type === "ok" ? "text-green-600" : "text-gray-600"}`} role="status">
                 {msg?.text}
@@ -970,6 +995,22 @@ export default function KasseView({ active, register = "verkauf", onRegister }: 
             addLine({ articleId: null, ean: null, name: v.name, quantity: v.quantity, unitPrice: 0, deposit: -v.perPiece, vatRate: v.vat, leergut: true, discountRule: null });
             setMsg({ type: "ok", text: `Leergut −${fmtCents(v.perPiece * v.quantity)}` });
             setDialog(null);
+          }}
+        />
+      )}
+      {dialog === "bonLoeschen" && (
+        <ClearBonDialog
+          count={totals.itemCount}
+          total={totals.total}
+          onClose={() => {
+            setDialog(null);
+            focusInput();
+          }}
+          onConfirm={() => {
+            reset();
+            setDialog(null);
+            focusInput();
+            toast("ok", "Bon gelöscht.");
           }}
         />
       )}

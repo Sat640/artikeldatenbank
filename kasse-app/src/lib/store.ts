@@ -91,6 +91,26 @@ export async function searchArticles(q: string, opts: { minLength?: number; limi
   return rows.map(toArticle);
 }
 
+// Deutsche Sortierung: Zahlen vor Buchstaben, Umlaute beim Grundbuchstaben (Äpfel bei A), 2 vor 10
+const collator = new Intl.Collator("de", { numeric: true, sensitivity: "base" });
+
+/** Alle Artikel für die Suche an der Kasse, alphabetisch nach Name (Zahlen zuerst, dann A–Z); optional gefiltert */
+export async function articlesAlphabetical(q = ""): Promise<KasseArticle[]> {
+  const term = q.trim().slice(0, 60);
+  const rows = term
+    ? await select<ArticleRow>("SELECT * FROM articles WHERE active = 1 AND (name LIKE ?1 ESCAPE '\\' OR brand LIKE ?1 ESCAPE '\\' OR ean LIKE ?1 ESCAPE '\\')", [likeTerm(term)])
+    : await select<ArticleRow>("SELECT * FROM articles WHERE active = 1");
+  return rows.map(toArticle).sort((a, b) => collator.compare(a.name.trim(), b.name.trim()) || collator.compare(a.brand ?? "", b.brand ?? "") || a.id - b.id);
+}
+
+/** Überschrift in der alphabetischen Liste: „0–9“, „A“ … „Z“ (Umlaute beim Grundbuchstaben), sonst „#“ */
+export function letterGroup(name: string): string {
+  const c = name.trim().charAt(0).normalize("NFD").charAt(0).toUpperCase();
+  if (/[0-9]/.test(c)) return "0–9";
+  if (/[A-Z]/.test(c)) return c;
+  return "#";
+}
+
 export type ArticleSort = "name" | "preis" | "marke" | "ean";
 
 /** Artikel für die Artikel-Ansicht, gefiltert, sortiert und seitenweise */
@@ -496,7 +516,80 @@ export function deleteSaleStatements(id: number): Stmt[] {
 }
 
 export async function deleteSale(id: number) {
+  const affected = await zReportsFrom(id);
   await batch(deleteSaleStatements(id));
+  await rebuildZReports(affected);
+}
+
+/** Z-Berichte, deren Bons ab dieser Bon-Nummer liegen (ändern sich beim Löschen/Neunummerieren) */
+async function zReportsFrom(saleId: number): Promise<number[]> {
+  const rows = await select<{ z: number }>("SELECT DISTINCT z_report_id AS z FROM sales WHERE id >= ? AND z_report_id IS NOT NULL", [saleId]);
+  return rows.map((r) => r.z);
+}
+
+/**
+ * Gespeicherte Z-Berichte nach dem Löschen von Bons oder Positionen neu rechnen.
+ * Nummer, Zeitraum, Ersteller und Kassensturz bleiben, Umsätze und Bon-Nummern werden aktualisiert.
+ */
+async function rebuildZReports(ids: number[]) {
+  const stmts: Stmt[] = [];
+  for (const id of [...new Set(ids)]) {
+    const [r] = await select<ZRow>("SELECT * FROM z_reports WHERE id = ?", [id]);
+    if (!r) continue;
+    const old = parseZSummary(r.summary);
+    const { sales, items } = await salesWithItems("WHERE s.z_report_id = ?", [id]);
+    const summary = buildZSummary(
+      sales.map((s) => toZSale(s, items.get(s.id) ?? [])),
+      {
+        zNo: r.id,
+        createdAt: r.created_at,
+        createdBy: r.created_by,
+        periodFrom: r.period_from,
+        periodTo: r.period_to,
+        ...(old?.cash ? { cash: { opening: old.cash.opening, deposits: old.cash.deposits, withdrawals: old.cash.withdrawals, counted: old.cash.counted } } : {}),
+      },
+    );
+    stmts.push({ sql: "UPDATE z_reports SET summary = ? WHERE id = ?", params: [JSON.stringify(summary), id] });
+  }
+  await batch(stmts);
+}
+
+/**
+ * Eine Position aus einem Bon löschen (nur Administrator; für Testdaten). Die übrigen Positionen
+ * rücken auf, Summe, Kartenanteil und Rückgeld werden neu berechnet. War es die letzte Position,
+ * wird der ganze Bon gelöscht und die folgenden Bons rücken eine Nummer auf.
+ * Ergebnis: der geänderte Bon oder null, wenn der Bon dadurch weggefallen ist.
+ */
+export async function deleteSaleItem(saleId: number, index: number): Promise<Receipt | null> {
+  const [s] = await select<SaleRow>("SELECT * FROM sales WHERE id = ?", [saleId]);
+  if (!s) return null;
+  const items = await select<ItemRow>("SELECT * FROM sale_items WHERE sale_id = ? ORDER BY id", [saleId]);
+  const item = items[index];
+  if (!item) return toReceipt(s, items);
+  const rest = items.filter((_, i) => i !== index);
+  if (!rest.length) {
+    await deleteSale(saleId);
+    return null;
+  }
+  const lines = rest.map(toLine);
+  const t = saleTotals(lines);
+  let payment = s.payment;
+  let card = payment === "karte" ? t.total : payment === "gemischt" ? Math.min(s.card_amount, t.total) : 0;
+  if (payment === "gemischt" && card >= t.total) {
+    payment = "karte";
+    card = t.total;
+  }
+  const cash = t.total - card;
+  // passend bezahlt (kein Rückgeld) bleibt passend; sonst Rückgeld aus dem gegebenen Betrag neu rechnen
+  const exact = s.given === null || s.change === 0 || s.given - cash < 0;
+  const given = payment === "karte" ? null : exact ? (s.given === null ? null : cash) : s.given;
+  const change = payment === "karte" ? null : given === null ? s.change : given - cash;
+  await batch([
+    { sql: "DELETE FROM sale_items WHERE id = ?", params: [item.id] },
+    { sql: "UPDATE sales SET total = ?, card_amount = ?, payment = ?, given = ?, change = ?, discount = ? WHERE id = ?", params: [t.total, card, payment, given, change, t.discount, saleId] },
+  ]);
+  if (s.z_report_id) await rebuildZReports([s.z_report_id]);
+  return getReceipt(saleId);
 }
 
 /** Alle Verkäufe löschen; Bon-Nummern (und ggf. Z-Nummern) beginnen danach wieder bei 1. */

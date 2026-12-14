@@ -1,7 +1,6 @@
 import {
   BarChart3,
   BookOpenText,
-  CloudOff,
   FileChartColumn,
   House,
   Lock,
@@ -10,7 +9,6 @@ import {
   Moon,
   Package,
   ReceiptText,
-  RefreshCw,
   Server,
   Settings,
   ShoppingCart,
@@ -18,6 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useApp, type Page } from "../lib/app";
+import ServerStatus from "./ServerStatus";
 import { ROLE_LABEL } from "../lib/users";
 import { quitApp, toggleFullscreen } from "../lib/window";
 
@@ -57,7 +56,6 @@ const initials = (n: string) =>
 export default function Shell({ page, children, dark, onToggleDark }: { page: Page; children: React.ReactNode; dark: boolean; onToggleDark: () => void }) {
   const app = useApp();
   const items = NAV.filter((i) => !i.show || i.show(app));
-  const s = app.syncStatus;
   // Im Verkaufsbildschirm keine Seitenleiste – zurück geht es über „Home“ (mit PIN)
   const showNav = page !== "kasse";
   return (
@@ -122,22 +120,7 @@ export default function Shell({ page, children, dark, onToggleDark }: { page: Pa
           <span className="text-sm text-gray-400">·</span>
           <span className="truncate text-sm text-gray-500">{app.settings.shop.name}</span>
           <div className="ml-auto flex items-center gap-2">
-            <button
-              type="button"
-              onClick={app.sync}
-              disabled={app.syncing}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
-                s?.type === "err"
-                  ? "border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300"
-                  : s?.type === "offline"
-                    ? "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-300"
-                    : "border-gray-200 bg-gray-50 text-gray-600 hover:bg-gray-100"
-              }`}
-              title={s?.text ?? "Artikel jetzt synchronisieren"}
-            >
-              {s?.type === "offline" ? <CloudOff size={13} /> : <RefreshCw size={13} className={app.syncing ? "animate-spin" : ""} />}
-              {app.syncing ? "Synchronisiere …" : s?.type === "offline" ? "Offline" : s?.type === "err" ? "Sync-Fehler" : `${app.articleCount} Artikel`}
-            </button>
+            <ServerStatus />
           </div>
         </header>
         <div className="min-h-0 flex-1">{children}</div>
