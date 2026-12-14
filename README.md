@@ -165,13 +165,17 @@ Jede neue Versionsnummer wird beim Bauen automatisch als Release `kasse-v…` ve
 
 Der Installer wird bei jeder Änderung an `kasse-app/` neu gebaut. Über **Actions → Testkasse Windows-Installer → Run workflow** lässt er sich auch von Hand bauen. Wird ein Tag `kasse-v…` (z. B. `kasse-v0.1.0`) gepusht, erscheint der Installer zusätzlich unter **Releases**.
 
-**Neue Version installieren (Update):** Das Programm aktualisiert sich nicht selbst.
+**Updates (ab Version 0.10.0 automatisch):**
 
-1. Die neueste Version über den Link oben herunterladen (**Testkasse-Setup.exe**).
-2. Die Testkasse schließen und den neuen Installer starten. Er ersetzt die alte Version. Vorher deinstallieren ist nicht nötig.
-3. Alle Daten bleiben erhalten, weil sie getrennt vom Programm gespeichert sind: Verkäufe, Z-Berichte, Kassenbuch, Benutzer und PINs, Schnelltasten, Bon-Layout und alle Einstellungen, auch Server-Adresse und Schlüssel. Zur Sicherheit vorher unter *Einstellungen → Daten & Sicherung* eine Sicherung erstellen.
-   Nur beim **Deinstallieren** fragt Windows, ob auch die App-Daten gelöscht werden sollen – dort den Haken **nicht** setzen.
-4. Die installierte Version steht unten auf dem Startbildschirm („Testkasse Version …“).
+1. Beim Start fragt die Kasse bei GitHub nach der neuesten Version (Release `kasse-v…`). Ist sie neuer, erscheint **„Update erforderlich“**.
+2. **„Herunterladen und installieren“** lädt `Testkasse-Setup.exe` aus dem neuesten Release, prüft die Prüfsumme (SHA-256) und startet den Installer im Update-Modus. Die Kasse schließt sich, aktualisiert sich und startet von selbst neu.
+3. **Alle Daten bleiben erhalten** (Verkäufe, Z-Berichte, Kassenbuch, Benutzer und PINs, Schnelltasten, Service-Buttons, Layouts und alle Einstellungen). Vorher legt die Kasse automatisch eine Datensicherung im Datenordner unter `Sicherungen` ab.
+4. Ohne Internet erscheint kein Hinweis. Schlägt der Download fehl, kann man es erneut versuchen oder vorerst mit der alten Version weiterarbeiten.
+5. Von Hand: *Einstellungen → Über → Nach Updates suchen*.
+
+Neue Version veröffentlichen: Versionsnummer in `kasse-app/package.json`, `kasse-app/package-lock.json`, `kasse-app/src-tauri/tauri.conf.json` und `kasse-app/src-tauri/Cargo.toml` erhöhen und pushen. Der Workflow baut den Installer und veröffentlicht das Release; alle Kassen bieten das Update beim nächsten Start an.
+
+**Einmalig von Version 0.9.0 oder älter:** Diese Versionen können sich noch nicht selbst aktualisieren. Die Kasse schließen, die neueste Version über den Link oben herunterladen (**Testkasse-Setup.exe**) und starten; der Installer ersetzt die alte Version, alle Daten bleiben erhalten. Nur beim **Deinstallieren** fragt Windows, ob auch die App-Daten gelöscht werden sollen – dort den Haken **nicht** setzen. Die installierte Version steht unten auf dem Anmeldebildschirm („Kassensystem · Version …“).
 
 **Windows-Warnung beim ersten Start:** Das Programm ist nicht signiert, deshalb zeigt Windows „Der Computer wurde durch Windows geschützt“ (SmartScreen).
 

@@ -21,6 +21,7 @@ Download des fertigen Installers und Einrichtung: siehe Abschnitt „Testkasse�
 | `src/components/StatistikView.tsx` | Kennzahlen und Diagramm |
 | `src/components/ArtikelView.tsx` | Artikel aus der Artikeldatenbank |
 | `src/components/EinstellungenView.tsx` | alle Einstellungen |
+| `src/lib/update.ts`, `src/components/UpdateDialog.tsx`, `src-tauri/src/updater.rs` | Update über GitHub-Releases (prüfen, laden, Prüfsumme, installieren) |
 | `src/lib/store.ts` | Verkäufe, Storno/Retoure, Kassenbuch, Z-Berichte, Export, Datensicherung |
 | `src/lib/settings.ts`, `src/lib/users.ts` | Einstellungen, Rechte, Benutzer mit PIN |
 | `src/lib/db.ts` | SQLite über Tauri (Rust) bzw. sql.js in der Browser-Vorschau, inkl. Migrationen |

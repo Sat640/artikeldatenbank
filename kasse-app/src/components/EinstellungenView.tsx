@@ -34,10 +34,12 @@ import { isTauri } from "../lib/db";
 import { listPrinters, openDrawer, printReceipt, printTest, type PrinterList } from "../lib/print";
 import { datedName, openTextFile, saveTextFile } from "../lib/files";
 import { PERMISSION_LABEL, type Permissions } from "../lib/settings";
+import { checkForUpdate, updatesSupported, type UpdateInfo } from "../lib/update";
 import { createBackup, dbStats, deleteAllSales, exportArticlesCsv, exportZCsv, restoreBackup } from "../lib/store";
 import { ROLE_LABEL, changeOwnPin, deleteUser, listUsers, saveUser, type Role, type User } from "../lib/users";
 import { Field, Modal, Segmented, Toggle, useToast } from "../ui/ui";
 import BonPreview from "./BonPreview";
+import UpdateDialog from "./UpdateDialog";
 import LayoutEditor, { SAMPLE_RECEIPT, SAMPLE_SERVICE_RECEIPT } from "./LayoutEditor";
 import SchnelltastenView from "./SchnelltastenView";
 import ServerView from "./ServerView";
@@ -905,6 +907,37 @@ function TastenSection() {
   );
 }
 
+function UpdateCheck() {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [info, setInfo] = useState<UpdateInfo | null>(null);
+  if (!updatesSupported()) return <p className="text-sm text-gray-500">Updates gibt es nur im Windows-Programm.</p>;
+  return (
+    <>
+      <button
+        type="button"
+        className="btn"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            const u = await checkForUpdate();
+            if (u) setInfo(u);
+            else toast("ok", `Die Kasse ist auf dem neuesten Stand (Version ${__APP_VERSION__}).`);
+          } catch (e) {
+            toast("err", String(e).replace(/^Error:\s*/, ""));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <RefreshCw size={16} className={busy ? "animate-spin" : ""} /> Nach Updates suchen
+      </button>
+      {info && <UpdateDialog info={info} optional onLater={() => setInfo(null)} />}
+    </>
+  );
+}
+
 function InfoSection() {
   const app = useApp();
   return (
@@ -917,7 +950,14 @@ function InfoSection() {
           <div className="font-semibold text-slate-900">Kassensystem Singh&apos;s Mart</div>
           <div className="text-sm text-gray-500">Version {__APP_VERSION__}</div>
         </div>
+        <div className="ml-auto">
+          <UpdateCheck />
+        </div>
       </div>
+      <p className="text-sm text-gray-600">
+        Beim Start prüft die Kasse, ob es eine neue Version gibt, und bietet das Update an. Daten und Einstellungen bleiben beim Update erhalten; vorher wird automatisch eine Sicherung im
+        Datenordner unter „Sicherungen“ abgelegt.
+      </p>
       <div className="alert-warn">
         <strong>Noch ohne TSE:</strong> Eine zertifizierte technische Sicherheitseinrichtung (TSE) ist noch nicht angebunden. Bis dahin sind die Bons keine gültigen Kassenbelege und das Programm
         darf nicht für echte Verkäufe genutzt werden.

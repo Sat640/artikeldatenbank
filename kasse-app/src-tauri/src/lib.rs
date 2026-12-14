@@ -12,6 +12,7 @@ use std::sync::Mutex;
 use tauri::Manager;
 
 mod printer;
+mod updater;
 
 /// Datenbankschema; dieselbe Datei nutzt auch die Browser-Vorschau (sql.js).
 const SCHEMA: &str = include_str!("../schema.sql");
@@ -131,6 +132,20 @@ fn read_text_file(path: String) -> Result<String, String> {
     std::fs::read_to_string(&path).map_err(|e| format!("Datei konnte nicht gelesen werden: {e}"))
 }
 
+/// Datensicherung im Datenordner ablegen (z. B. automatisch vor einem Update); liefert den Pfad
+#[tauri::command]
+fn save_backup(app: tauri::AppHandle, name: String, contents: String) -> Result<String, String> {
+    let ok = !name.is_empty() && name.len() <= 120 && name.ends_with(".json") && name.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) && !name.contains("..");
+    if !ok {
+        return Err("Ungültiger Dateiname.".into());
+    }
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?.join("Sicherungen");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Ordner für Sicherungen konnte nicht angelegt werden: {e}"))?;
+    let path = dir.join(&name);
+    std::fs::write(&path, contents).map_err(|e| format!("Sicherung konnte nicht gespeichert werden: {e}"))?;
+    Ok(path.display().to_string())
+}
+
 fn init_db(conn: &Connection) -> rusqlite::Result<()> {
     conn.execute_batch(SCHEMA)?;
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
@@ -163,7 +178,7 @@ pub fn run() {
             app.manage(Db(Mutex::new(conn)));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![db_select, db_batch, write_text_file, read_text_file, printer::list_printers, printer::print_raw])
+        .invoke_handler(tauri::generate_handler![db_select, db_batch, write_text_file, read_text_file, save_backup, printer::list_printers, printer::print_raw, updater::update_check, updater::update_install])
         .run(tauri::generate_context!())
         .expect("Testkasse konnte nicht gestartet werden");
 }

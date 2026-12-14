@@ -18,6 +18,8 @@ import { SYNC_INTERVAL_MS, syncArticles } from "./lib/sync";
 import { ensureUsers, listUsers, type User } from "./lib/users";
 import { setPrintErrorHandler } from "./lib/print";
 import { toggleFullscreen } from "./lib/window";
+import UpdateDialog from "./components/UpdateDialog";
+import { checkForUpdate, type UpdateInfo } from "./lib/update";
 import LoginView from "./ui/LoginView";
 import Shell from "./ui/Shell";
 import { ToastProvider, useToast } from "./ui/ui";
@@ -48,6 +50,7 @@ function Root() {
   const [systemDark, setSystemDark] = useState(() => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false);
   const [homeRequest, setHomeRequest] = useState(false);
   const [register, setRegister] = useState<RegisterId>("verkauf");
+  const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const syncingRef = useRef(false);
   const lastActivity = useRef(Date.now());
 
@@ -59,6 +62,13 @@ function Root() {
   }, []);
 
   const bump = useCallback(() => setDataVersion((v) => v + 1), []);
+
+  // Beim Start nach einer neuen Version auf GitHub fragen (ohne Internet: kein Hinweis)
+  useEffect(() => {
+    checkForUpdate()
+      .then(setUpdate)
+      .catch(() => {});
+  }, []);
 
   // Druckfehler (Bondrucker nicht erreichbar …) als Meldung anzeigen
   useEffect(() => setPrintErrorHandler((m) => toast("err", m)), [toast]);
@@ -257,6 +267,7 @@ function Root() {
           }
         />
       )}
+      {update && <UpdateDialog info={update} onLater={() => setUpdate(null)} />}
     </>
   );
 }
