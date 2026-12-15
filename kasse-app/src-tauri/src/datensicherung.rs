@@ -111,8 +111,9 @@ mod tests {
         let copy = rusqlite::Connection::open(root.join("Datenbank/Kasse_Z-0001.sqlite")).unwrap();
         let v: String = copy.query_row("SELECT value FROM settings WHERE key = 'test'", [], |r| r.get(0)).unwrap();
         assert_eq!(v, "ja");
+        drop(copy);
         assert_eq!(std::fs::read_to_string(root.join("Z-Berichte/Z-Bericht-0001.html")).unwrap(), "<html>Z</html>");
         assert!(write_backup(&conn, &root, "../x", &[]).is_err());
-        std::fs::remove_dir_all(root).unwrap();
+        let _ = std::fs::remove_dir_all(root);
     }
 }
