@@ -3,7 +3,9 @@ import { useCallback, useEffect, useState } from "react";
 import { fmtClock, fmtDay, useNow } from "../lib/useNow";
 import { powerAction, type PowerAction } from "../lib/system";
 import { DEFAULT_PIN, ROLE_LABEL, login, type User } from "../lib/users";
+import type { UpdateInfo } from "../lib/update";
 import { Modal, useToast } from "./ui";
+import UpdatePill from "./UpdatePill";
 
 const initials = (n: string) =>
   n
@@ -19,6 +21,8 @@ export default function LoginView({
   locked,
   home = false,
   lastUserId,
+  pendingUpdate = null,
+  onUpdate,
   onLogin,
   onCancel,
 }: {
@@ -26,6 +30,8 @@ export default function LoginView({
   locked: boolean;
   home?: boolean; // aus der Kasse zur Startseite
   lastUserId: number | null;
+  pendingUpdate?: UpdateInfo | null;
+  onUpdate?: () => void;
   onLogin: (u: User, defaultPin: boolean) => void;
   onCancel?: () => void;
 }) {
@@ -169,6 +175,11 @@ export default function LoginView({
             <button type="button" className="btn mx-auto mt-4 flex" onClick={onCancel}>
               <ArrowLeft size={16} /> Zurück zur Kasse
             </button>
+          )}
+          {pendingUpdate && onUpdate && (
+            <div className="mt-6 flex justify-center">
+              <UpdatePill info={pendingUpdate} onClick={onUpdate} large />
+            </div>
           )}
           {!home && (
             <div className="mt-6 flex justify-center gap-2" aria-label="PC">

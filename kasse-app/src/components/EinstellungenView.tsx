@@ -27,6 +27,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { getAutostart, setAutostart } from "../lib/system";
 import { fmtCents, parseEuro } from "@shared/kasse";
 import { SERVICE_LAYOUT, printDocument, receiptHtml, withShopHeader, type LayoutBlock } from "@shared/kassedruck";
 import { useApp } from "../lib/app";
@@ -438,6 +439,34 @@ function UserDialog({ user, onClose, onSaved, onDeleted }: { user: Partial<User>
 
 // ---------------------------------------------------------------- Kasse & Zahlung
 
+/** Kasse beim Einschalten des PCs automatisch starten (Windows, mit hoher Priorität) */
+function AutostartToggle() {
+  const toast = useToast();
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    getAutostart()
+      .then(setOn)
+      .catch(() => setOn(null));
+  }, []);
+  return (
+    <Toggle
+      label="Mit Windows starten"
+      hint={on === null ? "Nur im Windows-Programm." : "Die Kasse startet nach dem Einschalten des PCs automatisch und läuft mit hoher Priorität."}
+      checked={!!on}
+      disabled={on === null}
+      onChange={async (v) => {
+        try {
+          await setAutostart(v);
+          setOn(v);
+          toast("ok", v ? "Die Kasse startet jetzt mit Windows." : "Autostart ausgeschaltet.");
+        } catch (e) {
+          toast("err", `Autostart konnte nicht geändert werden: ${String(e)}`);
+        }
+      }}
+    />
+  );
+}
+
 function KasseSection() {
   const app = useApp();
   const toast = useToast();
@@ -457,6 +486,7 @@ function KasseSection() {
         <Toggle label="Töne beim Scannen" checked={s.sound} onChange={(v) => app.save({ sound: v ? "1" : "0" })} />
         <Toggle label="Leeren des Warenkorbs bestätigen" checked={s.confirmClear} onChange={(v) => app.save({ confirmClear: v ? "1" : "0" })} />
         <Toggle label="Nach dem Z-Bericht nach Anfangsbestand fragen" checked={s.askOpening} onChange={(v) => app.save({ askOpening: v ? "1" : "0" })} />
+        <AutostartToggle />
       </div>
       <div className="card space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">

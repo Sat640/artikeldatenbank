@@ -14,6 +14,7 @@ use tauri::Manager;
 mod printer;
 mod system;
 mod updater;
+mod windows_start;
 
 /// Datenbankschema; dieselbe Datei nutzt auch die Browser-Vorschau (sql.js).
 const SCHEMA: &str = include_str!("../schema.sql");
@@ -175,11 +176,12 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            windows_start::raise_priority();
             let conn = open_db(app.handle())?;
             app.manage(Db(Mutex::new(conn)));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![db_select, db_batch, write_text_file, read_text_file, save_backup, printer::list_printers, printer::print_raw, updater::update_check, updater::update_install, system::system_power])
+        .invoke_handler(tauri::generate_handler![db_select, db_batch, write_text_file, read_text_file, save_backup, printer::list_printers, printer::print_raw, updater::update_check, updater::update_install, system::system_power, windows_start::activation_read, windows_start::activation_write, windows_start::autostart_get, windows_start::autostart_set])
         .run(tauri::generate_context!())
         .expect("Testkasse konnte nicht gestartet werden");
 }

@@ -15,6 +15,9 @@ export type UpdateInfo = {
   notes: string;
 };
 
+/** Prüfabstand im laufenden Betrieb */
+export const UPDATE_INTERVAL_MS = 30 * 60 * 1000;
+
 type Progress = (done: number, total: number) => void;
 
 /** Nur in der Entwicklungs-Vorschau: Update-Ablauf ohne Windows-Programm durchspielen */

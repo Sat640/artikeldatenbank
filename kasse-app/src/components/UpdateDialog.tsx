@@ -36,7 +36,7 @@ export default function UpdateDialog({ info, optional = false, onLater }: { info
             <Download size={20} />
           </span>
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">{optional ? "Update verfügbar" : "Update erforderlich"}</h2>
+            <h2 className="text-lg font-semibold text-slate-900">{optional ? "Kasse neu starten – Update verfügbar" : "Update erforderlich"}</h2>
             <p className="text-sm text-gray-500">
               Neue Version <strong className="text-slate-900">{info.version}</strong> · installiert ist {info.current}
             </p>
@@ -46,7 +46,10 @@ export default function UpdateDialog({ info, optional = false, onLater }: { info
         <div className="space-y-4 px-5 py-4 text-sm text-gray-700">
           {state === "bereit" && (
             <>
-              <p>Eine neue Version der Kasse ist erschienen. Ein Klick lädt sie herunter und installiert sie. Die Kasse startet danach von selbst neu.</p>
+              <p>
+                {optional ? "Während die Kasse lief, ist eine neue Version erschienen. Am besten zwischen zwei Kunden aktualisieren: " : "Eine neue Version der Kasse ist erschienen. "}
+                Ein Klick lädt sie herunter und installiert sie. Die Kasse startet danach von selbst neu.
+              </p>
               <p className="rounded-lg bg-green-50 px-3 py-2 text-green-800 dark:bg-green-950/50 dark:text-green-300">
                 Alle Daten bleiben erhalten: Verkäufe, Z-Berichte, Kassenbuch, Benutzer, Schnelltasten und Einstellungen. Vorher wird automatisch eine Sicherung angelegt.
               </p>
@@ -88,7 +91,7 @@ export default function UpdateDialog({ info, optional = false, onLater }: { info
                 </>
               ) : (
                 <>
-                  <Download size={16} /> Herunterladen und installieren
+                  <Download size={16} /> {optional ? "Jetzt aktualisieren und neu starten" : "Herunterladen und installieren"}
                 </>
               )}
             </button>

@@ -246,7 +246,7 @@ export default function BonsView({ openId }: { openId: number | null }) {
                   <FileX2 size={14} /> Storno-Bon {detail.cancelledBy}
                 </button>
               )}
-              {app.user.role === "admin" && (
+              {app.deleteMode && (
                 <button
                   type="button"
                   className="btn btn-sm ml-auto text-red-600"
@@ -276,7 +276,7 @@ export default function BonsView({ openId }: { openId: number | null }) {
                       </div>
                     </div>
                     <span className={`shrink-0 font-semibold tabular-nums ${lineTotal(l) < 0 ? "text-red-600" : "text-slate-900"}`}>{fmtCents(lineTotal(l))}</span>
-                    {app.user.role === "admin" && (
+                    {app.deleteMode && (
                       <button
                         type="button"
                         className="btn btn-ghost btn-sm shrink-0 px-2 text-red-600"

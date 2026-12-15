@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useApp, type Page } from "../lib/app";
 import ServerStatus from "./ServerStatus";
+import UpdatePill from "./UpdatePill";
 import { ROLE_LABEL } from "../lib/users";
 import { quitApp, toggleFullscreen } from "../lib/window";
 
@@ -120,6 +121,7 @@ export default function Shell({ page, children, dark, onToggleDark }: { page: Pa
           <span className="text-sm text-gray-400">·</span>
           <span className="truncate text-sm text-gray-500">{app.settings.shop.name}</span>
           <div className="ml-auto flex items-center gap-2">
+            {app.pendingUpdate && <UpdatePill info={app.pendingUpdate} onClick={app.openUpdate} />}
             <ServerStatus />
           </div>
         </header>

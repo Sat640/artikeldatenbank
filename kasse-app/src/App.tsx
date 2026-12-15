@@ -19,7 +19,9 @@ import { ensureUsers, listUsers, type User } from "./lib/users";
 import { setPrintErrorHandler } from "./lib/print";
 import { toggleFullscreen } from "./lib/window";
 import UpdateDialog from "./components/UpdateDialog";
-import { checkForUpdate, type UpdateInfo } from "./lib/update";
+import { UPDATE_INTERVAL_MS, checkForUpdate, type UpdateInfo } from "./lib/update";
+import { istFreigeschaltet } from "./lib/zugang";
+import { FreischaltungView } from "./ui/Passwort";
 import LoginView from "./ui/LoginView";
 import Shell from "./ui/Shell";
 import { ToastProvider, useToast } from "./ui/ui";
@@ -50,8 +52,12 @@ function Root() {
   const [systemDark, setSystemDark] = useState(() => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false);
   const [homeRequest, setHomeRequest] = useState(false);
   const [register, setRegister] = useState<RegisterId>("verkauf");
-  const [update, setUpdate] = useState<UpdateInfo | null>(null);
+  const [update, setUpdate] = useState<UpdateInfo | null>(null); // Dialog offen
+  const [pendingUpdate, setPendingUpdate] = useState<UpdateInfo | null>(null); // im Betrieb gefunden: „Kasse neu starten“
+  const [freigeschaltet, setFreigeschaltet] = useState<boolean | null>(null);
+  const [deleteMode, setDeleteMode] = useState(false); // versteckter Löschmodus der Bonhistorie
   const syncingRef = useRef(false);
+  const announced = useRef<string | null>(null); // zuletzt gemeldete neue Version
   const lastActivity = useRef(Date.now());
 
   const reload = useCallback(async () => {
@@ -63,12 +69,35 @@ function Root() {
 
   const bump = useCallback(() => setDataVersion((v) => v + 1), []);
 
+  // Freischaltung (Installer oder erster Start)
+  useEffect(() => {
+    istFreigeschaltet()
+      .then(setFreigeschaltet)
+      .catch(() => setFreigeschaltet(false));
+  }, []);
+
   // Beim Start nach einer neuen Version auf GitHub fragen (ohne Internet: kein Hinweis)
   useEffect(() => {
     checkForUpdate()
       .then(setUpdate)
       .catch(() => {});
   }, []);
+
+  // Im laufenden Betrieb alle 30 Minuten nachsehen; ein Fund erscheint als „Kasse neu starten“
+  useEffect(() => {
+    const t = setInterval(() => {
+      checkForUpdate()
+        .then((u) => {
+          if (!u || u.version === announced.current) return;
+          announced.current = u.version;
+          setPendingUpdate(u);
+          toast("info", `Neue Version ${u.version} verfügbar – bitte oben rechts auf „Kasse neu starten“ tippen.`);
+        })
+        .catch(() => {});
+    }, UPDATE_INTERVAL_MS);
+    return () => clearInterval(t);
+  }, [toast]);
+  const openUpdate = useCallback(() => setUpdate(pendingUpdate), [pendingUpdate]);
 
   // Druckfehler (Bondrucker nicht erreichbar …) als Meldung anzeigen
   useEffect(() => setPrintErrorHandler((m) => toast("err", m)), [toast]);
@@ -147,10 +176,12 @@ function Root() {
   const blur = () => (document.activeElement as HTMLElement | null)?.blur?.();
   const lock = useCallback(() => {
     blur();
+    setDeleteMode(false);
     setUser(null);
   }, []);
   const goHome = useCallback(() => {
     blur();
+    setDeleteMode(false);
     setHomeRequest(true);
     setUser(null);
   }, []);
@@ -162,7 +193,10 @@ function Root() {
     window.addEventListener("keydown", mark);
     const t = setInterval(() => {
       const min = settings?.autoLockMinutes ?? 0;
-      if (user && min > 0 && Date.now() - lastActivity.current > min * 60_000) setUser(null);
+      if (user && min > 0 && Date.now() - lastActivity.current > min * 60_000) {
+        setDeleteMode(false);
+        setUser(null);
+      }
     }, 15_000);
     return () => {
       window.removeEventListener("pointerdown", mark);
@@ -235,11 +269,22 @@ function Root() {
       navigate,
       lock,
       goHome,
+      deleteMode,
+      setDeleteMode,
+      pendingUpdate,
+      openUpdate,
     };
-  }, [settings, sessionUser, count, dataVersion, syncing, syncStatus, storage, save, reload, bump, sync, navigate, lock, goHome]);
+  }, [settings, sessionUser, count, dataVersion, syncing, syncStatus, storage, save, reload, bump, sync, navigate, lock, goHome, deleteMode, pendingUpdate, openUpdate]);
 
   if (error) return <div className="p-8"><p className="alert-err">Die lokale Datenbank konnte nicht geöffnet werden: {error}</p></div>;
-  if (!settings) return <div className="flex h-full items-center justify-center text-sm text-gray-500">Kasse wird gestartet …</div>;
+  if (!settings || freigeschaltet === null) return <div className="flex h-full items-center justify-center text-sm text-gray-500">Kasse wird gestartet …</div>;
+  if (!freigeschaltet)
+    return (
+      <>
+        <FreischaltungView onDone={() => setFreigeschaltet(true)} />
+        {update && <UpdateDialog info={update} onLater={() => setUpdate(null)} />}
+      </>
+    );
 
   return (
     <>
@@ -272,6 +317,8 @@ function Root() {
           locked={!!sessionUser}
           home={homeRequest}
           lastUserId={lastUserId}
+          pendingUpdate={pendingUpdate}
+          onUpdate={openUpdate}
           onLogin={onLogin}
           onCancel={
             homeRequest && sessionUser
@@ -283,7 +330,7 @@ function Root() {
           }
         />
       )}
-      {update && <UpdateDialog info={update} onLater={() => setUpdate(null)} />}
+      {update && <UpdateDialog info={update} optional={update === pendingUpdate} onLater={() => setUpdate(null)} />}
     </>
   );
 }

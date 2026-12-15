@@ -127,7 +127,7 @@ Die Kasse gibt es auch als eigenes Windows-Programm. Es arbeitet mit einer eigen
   - Links Funktionstasten und Schnelltasten (frei einstellbar, mit Gruppen-Reitern, Farben und drei Größen).
   - **Suchen (Lupe, F2):** öffnet ein großes Fenster mit Bildschirmtastatur (Buchstaben und Zahlen). Ohne Suchbegriff zeigt es **alle Artikel alphabetisch** (erst Zahlen, dann A–Z, mit Buchstaben-Überschriften); beim Tippen wird die Liste eingegrenzt. Die Artikel erscheinen mit **Artikelfoto** von der Website; ein Tipp legt den Artikel in den Warenkorb. Fotos gibt es nur in der Suche, nicht auf den Schnelltasten.
   - Rechts der Warenkorb, die Summe und der Nummernblock mit BAR und KARTE; unten eine Leiste mit Kassierer, Verbindungsanzeige, Uhrzeit und Datum.
-  - **Bon löschen:** roter Knopf unten links in der Fußleiste. Er leert den aktuellen Bon nach einer Sicherheitsabfrage („Aktuellen Bon löschen?“).
+  - **Bon löschen:** blaugrüner Knopf mit Listen-Symbol unten links in der Fußleiste (ohne Text). Er leert den aktuellen Bon nach einer Sicherheitsabfrage („Aktuellen Bon löschen?“).
   - **Online/Offline:** Oben rechts (und unten in der Kassen-Leiste) zeigt ein grüner Punkt **„Online“**, wenn die Verbindung zum Server steht, ein roter Punkt **„Offline“**, wenn nicht. Ein Klick darauf synchronisiert die Artikel sofort von Hand.
   - Funktionen: Rabatt auf eine Position oder den ganzen Bon (Prozent oder Betrag), Preis ändern, freier Artikel mit MwSt-Wahl, Leergut-Rücknahme, Bon parken (ein Klick, ohne Notiz), letzten Bon nachdrucken.
   - **Geparkte Bons:** Fenster mit allen geparkten Bons; ein Klick zeigt rechts Betrag und Artikel mit den Knöpfen *Abkassieren*, *Bearbeiten* (weiter scannen) und *Löschen*.
@@ -138,7 +138,7 @@ Die Kasse gibt es auch als eigenes Windows-Programm. Es arbeitet mit einer eigen
 - **Augenbrauen-Kasse (eigene Kasse für Beauty-Services):** Unten links in der Fußleiste zwischen **Verkauf** und **Augenbrauen** wechseln. In der Augenbrauen-Kasse wird nichts gescannt; es gibt **einen Button „Augenbrauen“** mit frei eingegebenem Preis, immer **19 % MwSt**: Preis über den Nummernblock eintippen (`700` = 7,00 €, `500` = 5,00 €) und auf **Augenbrauen** tippen. Jede Buchung wird eine eigene Zeile auf dem Bon. Bezahlt wird wie gewohnt bar, mit Karte oder gemischt. Es kommt ein **kompakter Service-Bon** mit dem Namen der Kasse und dem Hinweis „Bitte diesen Bon beim Personal einlösen.“ (Layout unter *Einstellungen → Augenbrauen-Bon*).
   - **Gemeinsamer Nummernkreis:** Verkauf und Augenbrauen zählen ihre Bons zusammen lückenlos weiter (1, 2, 3, …). In der Bonhistorie werden die Augenbrauen-Bons getrennt angezeigt (Reiter *Verkauf*, *Augenbrauen*, *Alle Kassen*). Wird ein Bon gelöscht (nur Testdaten), rücken alle folgenden Bons beider Bereiche nach.
   - **Bargeld:** Beide Bereiche nutzen dieselbe Schublade; Kassenbuch, Kassensturz und Soll-Bestand gelten für beide zusammen.
-- **Bonhistorie:** Zeigt ohne gewähltes Datum nur die Bons seit dem letzten Z-Bericht; ältere Bons erscheinen, wenn bei „Von“/„Bis“ ein Tag gewählt wird (oder „Heute“). Ein Klick auf einen Bon zeigt seine **Positionen** (lückenlos nummeriert). Ein Administrator kann einzelne Positionen ohne Rückfrage löschen: Die übrigen rücken auf, Summe, Zahlung und betroffene Z-Berichte werden neu berechnet; wird die letzte Position gelöscht, verschwindet der ganze Bon. Auch ein ganzer Bon wird ohne Rückfrage gelöscht, die folgenden Bons rücken nach, damit die Nummern lückenlos bleiben (nur für Testdaten – echte Verkäufe stornieren). Filter nach Kasse, Zeitraum, Kassierer, Zahlart, Art und Status, Suche nach Bon-Nr., EAN oder Artikel, Detailansicht mit Druck, **Storno** (ganzer Bon) und **Retoure** (einzelne Mengen), Export als CSV.
+- **Bonhistorie:** Zeigt ohne gewähltes Datum nur die Bons seit dem letzten Z-Bericht; ältere Bons erscheinen, wenn bei „Von“/„Bis“ ein Tag gewählt wird (oder „Heute“). Ein Klick auf einen Bon zeigt seine **Positionen** (lückenlos nummeriert). Löschen ist versteckt: Auf der **Startseite ganz unten links** liegt ein unauffälliger Schlüssel-Knopf. Nach Eingabe des Zugangspassworts ist der **Löschmodus** an (roter Knopf „Löschmodus an“), ein weiterer Klick schaltet ihn aus; beim Sperren geht er von selbst aus. Nur im Löschmodus lassen sich einzelne Positionen ohne Rückfrage löschen: Die übrigen rücken auf, Summe, Zahlung und betroffene Z-Berichte werden neu berechnet; wird die letzte Position gelöscht, verschwindet der ganze Bon. Auch ein ganzer Bon wird ohne Rückfrage gelöscht, die folgenden Bons rücken nach, damit die Nummern lückenlos bleiben (nur für Testdaten – echte Verkäufe stornieren). Filter nach Kasse, Zeitraum, Kassierer, Zahlart, Art und Status, Suche nach Bon-Nr., EAN oder Artikel, Detailansicht mit Druck, **Storno** (ganzer Bon) und **Retoure** (einzelne Mengen), Export als CSV.
 - **Berichte:** Ein gemeinsamer Z-Bericht für den ganzen Standort (Verkauf und Augenbrauen zusammen, mit „Umsatz je Kasse“). X-Bericht, Kassensturz mit Zählprotokoll (Scheine und Münzen), Z-Bericht mit Kassenbestand (Soll, gezählt, Differenz), Stornos und Rabatten, Liste aller Z-Berichte, CSV-Export. Nach dem Z-Bericht (und ggf. der Frage nach dem Anfangsbestand) wird die Kasse **sofort gesperrt**; weiter geht es nur mit PIN. Am Sperrbildschirm gibt es **„PC neu starten“** und **„PC herunterfahren“** (mit Rückfrage). Top-Artikel, Umsatz je Kassierer und der Ersteller stehen nicht auf dem Z-Bericht (die Auswertung je Artikel und Kassierer gibt es unter *Statistik*).
 - **Kassenbuch:** Anfangsbestand, Einlagen und Entnahmen mit Grund, Soll-Bestand und Zwischenzählung.
 - **Statistik:** Umsatz, Bons, Ø Bon, Artikel, Stornos; Umsatz je Stunde bzw. Tag als Diagramm oder Tabelle; Top-10-Artikel, Zahlarten, Kassierer, MwSt; Zeiträume von heute bis eigener Zeitraum.
@@ -163,6 +163,19 @@ Die Kasse gibt es auch als eigenes Windows-Programm. Es arbeitet mit einer eigen
 
 Die Datei herunterladen und starten. Erscheint im Browser eine Warnung zum Download, „Beibehalten“ wählen.
 
+**Installation (eigener Installer mit Freischaltung):**
+
+1. *Willkommen* mit Seitenbild im Kassen-Design und Überblick.
+2. *Freischaltung:* Ohne das **Zugangspasswort** geht es nicht weiter. Im Code steht nur ein Prüfwert (SHA-256, 20 000-mal wiederholt, siehe `kasse-app/src/lib/zugang.ts`), nie das Passwort selbst. Geprüft wird über Windows PowerShell.
+3. *Nutzungshinweise* (`kasse-app/src-tauri/nsis/nutzungshinweise.txt`), Speicherort, Installation.
+4. *Fertig:* „Kasse jetzt starten“ und Desktop-Verknüpfung.
+
+Nach der Installation startet die Kasse **bei jedem Einschalten des PCs automatisch** (Eintrag „Testkasse“ unter `HKCU\…\Run`) und läuft mit **hoher Priorität**. Ausschalten unter *Einstellungen → Kasse & Zahlung → Mit Windows starten*; ein Update schaltet ihn dann nicht wieder ein.
+
+Wurde die Kasse ohne Passwortseite installiert (z. B. über ein Update von 0.11 oder älter), fragt sie **beim ersten Start einmal** nach dem Zugangspasswort. Die Freischaltung gilt danach dauerhaft für dieses Windows-Benutzerkonto (Datei `freischaltung` im Datenordner).
+
+Die Installer-Vorlage liegt in `kasse-app/src-tauri/nsis/installer.nsi` (Tauri-Vorlage aus tauri-cli 2.13.0 mit markierten Ergänzungen „KASSE:“) zusammen mit Seitenbild und Kopfbild. Wird Tauri aktualisiert, die Vorlage mit der neuen Tauri-Version abgleichen.
+
 Jede neue Versionsnummer wird beim Bauen automatisch als Release `kasse-v…` veröffentlicht. Die Installer der einzelnen Läufe gibt es außerdem für angemeldete Nutzer unter **Actions → „Testkasse Windows-Installer“ → Lauf öffnen → Artifacts**.
 
 Der Installer wird bei jeder Änderung an `kasse-app/` neu gebaut. Über **Actions → Testkasse Windows-Installer → Run workflow** lässt er sich auch von Hand bauen. Wird ein Tag `kasse-v…` (z. B. `kasse-v0.1.0`) gepusht, erscheint der Installer zusätzlich unter **Releases**.
@@ -174,6 +187,7 @@ Der Installer wird bei jeder Änderung an `kasse-app/` neu gebaut. Über **Actio
 3. **Alle Daten bleiben erhalten** (Verkäufe, Z-Berichte, Kassenbuch, Benutzer und PINs, Schnelltasten, Layouts und alle Einstellungen). Vorher legt die Kasse automatisch eine Datensicherung im Datenordner unter `Sicherungen` ab.
 4. Ohne Internet erscheint kein Hinweis. Schlägt der Download fehl, kann man es erneut versuchen oder vorerst mit der alten Version weiterarbeiten.
 5. Von Hand: *Einstellungen → Über → Nach Updates suchen*.
+6. **Während die Kasse läuft**, schaut sie alle 30 Minuten nach. Gibt es eine neue Version, erscheint oben rechts (und auf dem Sperrbildschirm) der Knopf **„Kasse neu starten · Update …“**. Ein Klick lädt das Update, die Kasse startet neu – am besten zwischen zwei Kunden.
 
 Neue Version veröffentlichen: Versionsnummer in `kasse-app/package.json`, `kasse-app/package-lock.json`, `kasse-app/src-tauri/tauri.conf.json` und `kasse-app/src-tauri/Cargo.toml` erhöhen und pushen. Der Workflow baut den Installer und veröffentlicht das Release; alle Kassen bieten das Update beim nächsten Start an.
 

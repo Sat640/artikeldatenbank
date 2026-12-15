@@ -9,7 +9,13 @@ const K = new Uint32Array([
 ]);
 
 export function sha256(text: string): string {
-  const bytes = new TextEncoder().encode(text);
+  return toHex(sha256Bytes(new TextEncoder().encode(text)));
+}
+
+export const toHex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+
+/** SHA-256 über Bytes, Ergebnis 32 Bytes */
+export function sha256Bytes(bytes: Uint8Array): Uint8Array {
   const len = bytes.length;
   const total = Math.ceil((len + 9) / 64) * 64;
   const buf = new Uint8Array(total);
@@ -54,5 +60,8 @@ export function sha256(text: string): string {
     h[6] = (h[6] + g) >>> 0;
     h[7] = (h[7] + hh) >>> 0;
   }
-  return Array.from(h, (x) => x.toString(16).padStart(8, "0")).join("");
+  const out = new Uint8Array(32);
+  const ov = new DataView(out.buffer);
+  for (let i = 0; i < 8; i++) ov.setUint32(i * 4, h[i]);
+  return out;
 }

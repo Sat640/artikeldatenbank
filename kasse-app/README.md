@@ -24,6 +24,8 @@ Download des fertigen Installers und Einrichtung: siehe Abschnitt „Testkasse�
 | `src/lib/update.ts`, `src/components/UpdateDialog.tsx`, `src-tauri/src/updater.rs` | Update über GitHub-Releases (prüfen, laden, Prüfsumme, installieren) |
 | `src/ui/ServerStatus.tsx` | Anzeige Online (grün) / Offline (rot), Klick synchronisiert |
 | `src/lib/system.ts`, `src-tauri/src/system.rs` | PC neu starten / herunterfahren vom Sperrbildschirm |
+| `src/lib/zugang.ts`, `src/ui/Passwort.tsx`, `src-tauri/src/windows_start.rs` | Zugangspasswort (Prüfwert), Freischaltung, Löschmodus, Autostart, hohe Priorität |
+| `src-tauri/nsis/` | eigene Installer-Vorlage (Passwortseite, Autostart), Seitenbild, Kopfbild, Nutzungshinweise |
 | `src/lib/store.ts` | Verkäufe, Storno/Retoure, Kassenbuch, Z-Berichte, Export, Datensicherung |
 | `src/lib/settings.ts`, `src/lib/users.ts` | Einstellungen, Rechte, Benutzer mit PIN |
 | `src/lib/db.ts` | SQLite über Tauri (Rust) bzw. sql.js in der Browser-Vorschau, inkl. Migrationen |

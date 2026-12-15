@@ -19,6 +19,7 @@ import {
   Settings,
   ShoppingCart,
   Tag,
+  ListX,
   Trash2,
   WalletCards,
 } from "lucide-react";
@@ -756,12 +757,14 @@ export default function KasseView({ active, register = "verkauf", onRegister }: 
             <button
               type="button"
               onMouseDown={keepFocus}
-              className="btn border-red-900/60 bg-red-950/40 px-3 text-red-200 hover:bg-red-900/60 disabled:opacity-40"
+              className="btn h-10 w-12 justify-center border-teal-400/40 bg-teal-600 px-0 text-white shadow-sm hover:bg-teal-500 disabled:opacity-40"
               onClick={() => setDialog("bonLoeschen")}
               disabled={!lines.length || mode === "done"}
               title="Aktuellen Bon löschen"
+              aria-label="Bon löschen"
+              data-testid="bon-loeschen"
             >
-              <Trash2 size={16} /> Bon löschen
+              <ListX size={20} />
             </button>
             <span className="ml-2 text-xs">Kassierer</span>
             <span className="font-semibold text-white">{app.user.name}</span>
