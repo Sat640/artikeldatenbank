@@ -5,6 +5,7 @@ import { fmtDateTimeDe } from "@shared/kassedruck";
 import { useApp } from "../lib/app";
 import { datedName, saveTextFile } from "../lib/files";
 import { printZ, zDoc } from "../lib/print";
+import { sichern } from "../lib/datensicherung";
 import { addCashMovement, createZReport, deleteZReport, exportZCsv, getZReport, listZReports, xPreview, type ZRow } from "../lib/store";
 import { EmptyState, Kpi, Modal, PageHeader, Segmented, useToast } from "../ui/ui";
 import BonPreview from "./BonPreview";
@@ -119,6 +120,13 @@ export default function BerichteView({ openId }: { openId: number | null }) {
         const z = await getZReport(r.id);
         setDetail({ id: r.id, z });
         if (z && s.printMode !== "nie") printZ(z, s);
+        // Datensicherung im Programmordner (Datenbank, alle Z-Berichte, Bons)
+        try {
+          const dir = await sichern(s, r.id);
+          if (dir) toast("ok", `Datensicherung gespeichert: ${dir}`);
+        } catch (e) {
+          toast("err", `Datensicherung fehlgeschlagen: ${String(e)}`);
+        }
         app.bump();
         // Tagesabschluss fertig: Kasse sperren (vorher ggf. noch das Wechselgeld für morgen buchen)
         if (s.askOpening) {

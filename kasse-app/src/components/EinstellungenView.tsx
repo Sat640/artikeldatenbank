@@ -27,6 +27,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { backupDir, sichern } from "../lib/datensicherung";
 import { getAutostart, setAutostart } from "../lib/system";
 import { fmtCents, parseEuro } from "@shared/kasse";
 import { SERVICE_LAYOUT, printDocument, receiptHtml, withShopHeader, type LayoutBlock } from "@shared/kassedruck";
@@ -439,6 +440,50 @@ function UserDialog({ user, onClose, onSaved, onDeleted }: { user: Partial<User>
 
 // ---------------------------------------------------------------- Kasse & Zahlung
 
+/** Automatische Sicherung nach jedem Z-Bericht im Programmordner */
+function AutoSicherung() {
+  const app = useApp();
+  const toast = useToast();
+  const [dir, setDir] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    backupDir()
+      .then(setDir)
+      .catch(() => setDir(null));
+  }, []);
+  return (
+    <div className="card space-y-3">
+      <h2 className="h2">Automatische Sicherung</h2>
+      <p className="text-sm text-gray-600">
+        Nach jedem Z-Bericht sichert die Kasse die komplette Datenbank, alle Z-Berichte (zum Ansehen und Drucken) und alle Bons in den Ordner{" "}
+        <strong>Datensicherung</strong> im Programmordner. Der Ordner bleibt auch beim Update und beim Deinstallieren erhalten. Zum Schutz bei einem
+        PC-Defekt den Ordner ab und zu auf einen USB-Stick kopieren.
+      </p>
+      <p className="rounded-lg bg-gray-50 px-3 py-2 font-mono text-xs break-all text-gray-700" data-testid="sicherungsordner">
+        {dir ?? "Nur im Windows-Programm."}
+      </p>
+      <button
+        type="button"
+        className="btn"
+        disabled={!dir || busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            const d = await sichern(app.settings, null);
+            if (d) toast("ok", `Sicherung gespeichert: ${d}`);
+          } catch (e) {
+            toast("err", `Sicherung fehlgeschlagen: ${String(e)}`);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <Save size={16} /> Jetzt sichern
+      </button>
+    </div>
+  );
+}
+
 /** Kasse beim Einschalten des PCs automatisch starten (Windows, mit hoher Priorität) */
 function AutostartToggle() {
   const toast = useToast();
@@ -824,6 +869,8 @@ function DatenSection() {
           <div className="col-span-full text-xs text-gray-500">Speicherort: {app.storage}</div>
         </div>
       )}
+
+      <AutoSicherung />
 
       <div className="card space-y-3">
         <h2 className="h2">Datensicherung</h2>

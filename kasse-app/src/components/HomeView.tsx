@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpenText, Database, FileChartColumn, KeyRound, Receipt, ReceiptText, Server, ShoppingCart, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowRight, BookOpenText, Database, Feather, FileChartColumn, Receipt, ReceiptText, Server, ShoppingCart, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { berlinToday, buildStats, fmtCents, type Stats } from "@shared/kasse";
 import { fmtDateTimeDe } from "@shared/kassedruck";
@@ -106,21 +106,22 @@ export default function HomeView() {
               </button>
             ))}
           </div>
+
+          {/* ganz unten links, erst nach dem Scrollen sichtbar: Löschmodus der Bonhistorie */}
+          <div className="flex pt-24">
+            <button
+              type="button"
+              onClick={toggleDelete}
+              data-testid="loeschmodus"
+              aria-label="Löschmodus"
+              aria-pressed={app.deleteMode}
+              className={`rounded p-1 transition ${app.deleteMode ? "text-gray-500" : "text-gray-300 hover:text-gray-400 dark:text-gray-700"}`}
+            >
+              <Feather size={12} />
+            </button>
+          </div>
         </div>
       </div>
-      <button
-        type="button"
-        onClick={toggleDelete}
-        data-testid="loeschmodus"
-        aria-label={app.deleteMode ? "Löschmodus ausschalten" : "Löschmodus"}
-        aria-pressed={app.deleteMode}
-        className={`absolute bottom-3 left-3 z-10 flex h-8 items-center gap-1.5 rounded-full px-2 text-xs transition ${
-          app.deleteMode ? "bg-red-600 px-3 font-semibold text-white shadow-md hover:bg-red-700" : "text-gray-300 hover:text-gray-500 dark:text-gray-700"
-        }`}
-      >
-        <KeyRound size={14} />
-        {app.deleteMode && "Löschmodus an"}
-      </button>
       {askPw && (
         <PasswortDialog
           title="Löschmodus"

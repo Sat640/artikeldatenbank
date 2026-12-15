@@ -25,7 +25,8 @@ Download des fertigen Installers und Einrichtung: siehe Abschnitt „Testkasse�
 | `src/ui/ServerStatus.tsx` | Anzeige Online (grün) / Offline (rot), Klick synchronisiert |
 | `src/lib/system.ts`, `src-tauri/src/system.rs` | PC neu starten / herunterfahren vom Sperrbildschirm |
 | `src/lib/zugang.ts`, `src/ui/Passwort.tsx`, `src-tauri/src/windows_start.rs` | Zugangspasswort (Prüfwert), Freischaltung, Löschmodus, Autostart, hohe Priorität |
-| `src-tauri/nsis/` | eigene Installer-Vorlage (Passwortseite, Autostart), Seitenbild, Kopfbild, Nutzungshinweise |
+| `src-tauri/nsis/` | eigene Installer-Vorlage (Passwortseite, Autostart), Seitenbild, Kopfbild |
+| `src/lib/datensicherung.ts`, `src-tauri/src/datensicherung.rs` | automatische Sicherung nach jedem Z-Bericht im Programmordner (`Datensicherung`) |
 | `src/lib/store.ts` | Verkäufe, Storno/Retoure, Kassenbuch, Z-Berichte, Export, Datensicherung |
 | `src/lib/settings.ts`, `src/lib/users.ts` | Einstellungen, Rechte, Benutzer mit PIN |
 | `src/lib/db.ts` | SQLite über Tauri (Rust) bzw. sql.js in der Browser-Vorschau, inkl. Migrationen |

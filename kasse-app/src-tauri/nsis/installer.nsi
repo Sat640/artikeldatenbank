@@ -1,7 +1,7 @@
 ; =====================================================================================
 ; Kassensystem Singh's Mart – eigene Installer-Vorlage
 ; Grundlage: Tauri-Vorlage aus tauri-cli 2.13.0 (crates/tauri-bundler/src/bundle/windows/nsis/installer.nsi).
-; Ergänzt (mit "KASSE:" markiert): eigene Texte, Passwortseite "Freischaltung",
+; Ergänzt (mit "KASSE:" markiert): eigene Texte, Passwortseite,
 ; Freischaltungsdatei, Autostart mit Windows. Bei einem Tauri-Update die Vorlage neu abgleichen.
 ; =====================================================================================
 Target {{installer_target}}
@@ -244,28 +244,21 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 
 ; KASSE: eigene Texte
 !define MUI_ABORTWARNING
-!define MUI_ABORTWARNING_TEXT "Installation wirklich abbrechen? Die Kasse wird dann nicht eingerichtet."
-!define MUI_WELCOMEPAGE_TITLE "Willkommen beim Kassensystem von Singh's Mart"
-!define MUI_WELCOMEPAGE_TITLE_3LINES
-!define MUI_WELCOMEPAGE_TEXT "Dieser Assistent richtet die Kasse (Version ${VERSION}) auf diesem Computer ein.$\r$\n$\r$\nSo geht es weiter:$\r$\n  1.  Freischaltung mit dem Zugangspasswort$\r$\n  2.  Nutzungshinweise lesen$\r$\n  3.  Speicherort wählen und installieren$\r$\n$\r$\nDie Kasse startet danach bei jedem Einschalten des Computers automatisch. Vorhandene Verkäufe, Z-Berichte und Einstellungen bleiben bei einer Neuinstallation erhalten.$\r$\n$\r$\nKlicken Sie auf Weiter, um zu beginnen."
+!define MUI_ABORTWARNING_TEXT "Installation abbrechen?"
+!define MUI_WELCOMEPAGE_TITLE "Kasse installieren"
+!define MUI_WELCOMEPAGE_TEXT "Hier wird die Kasse von Singh's Mart eingerichtet (Version ${VERSION}).$\r$\n$\r$\nDu brauchst dafür das Passwort. Daten von einer früheren Installation bleiben erhalten."
 
 ; Installer pages, must be ordered as they appear
 ; 1. Welcome Page
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
 !insertmacro MUI_PAGE_WELCOME
 
-; KASSE: 1b. Freischaltung mit dem Zugangspasswort
+; KASSE: 1b. Passwortseite
 Page custom KassePagePasswort KassePageLeavePasswort
 
 ; 2. License Page (if defined)
 !if "${LICENSE}" != ""
   !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
-  ; KASSE: Nutzungshinweise statt Lizenz
-  !define MUI_PAGE_HEADER_TEXT "Nutzungshinweise"
-  !define MUI_PAGE_HEADER_SUBTEXT "Bitte vor der Installation lesen."
-  !define MUI_LICENSEPAGE_TEXT_TOP "Wichtige Hinweise zur Kasse:"
-  !define MUI_LICENSEPAGE_TEXT_BOTTOM "Mit „Verstanden“ bestätigen Sie, dass Sie die Hinweise gelesen haben."
-  !define MUI_LICENSEPAGE_BUTTON "&Verstanden"
   !insertmacro MUI_PAGE_LICENSE "${LICENSE}"
 !endif
 
@@ -302,10 +295,9 @@ Page custom PageReinstall PageLeaveReinstall
 ; because the installation page has useful info that can be used debug any issues with the installer.
 !define MUI_FINISHPAGE_NOAUTOCLOSE
 ; KASSE: eigene Texte auf der Fertig-Seite
-!define MUI_FINISHPAGE_TITLE "Die Kasse ist eingerichtet"
-!define MUI_FINISHPAGE_TITLE_3LINES
-!define MUI_FINISHPAGE_TEXT "Das Kassensystem von Singh's Mart ist installiert und freigeschaltet.$\r$\n$\r$\nDie Kasse startet ab jetzt bei jedem Einschalten des Computers automatisch und läuft mit hoher Priorität. Ausschalten lässt sich das in der Kasse unter Einstellungen > Kasse & Zahlung.$\r$\n$\r$\nErste Anmeldung: Benutzer Admin, PIN 0000 (bitte gleich ändern)."
-!define MUI_FINISHPAGE_RUN_TEXT "Kasse jetzt starten"
+!define MUI_FINISHPAGE_TITLE "Fertig"
+!define MUI_FINISHPAGE_TEXT "Die Kasse ist installiert und startet ab jetzt automatisch mit Windows.$\r$\n$\r$\nErste Anmeldung: Admin, PIN 0000."
+!define MUI_FINISHPAGE_RUN_TEXT "Kasse starten"
 ; Use show readme button in the finish page as a button create a desktop shortcut
 !define MUI_FINISHPAGE_SHOWREADME
 !define MUI_FINISHPAGE_SHOWREADME_TEXT "$(createDesktop)"
@@ -326,26 +318,19 @@ Function KassePagePasswort
   ${OrIf} $UpdateMode = 1
     Abort
   ${EndIf}
-  !insertmacro MUI_HEADER_TEXT "Freischaltung" "Die Kasse lässt sich nur mit dem Zugangspasswort installieren."
+  !insertmacro MUI_HEADER_TEXT "Passwort" "Ohne Passwort geht es nicht weiter."
   nsDialogs::Create 1018
   Pop $KassePwDialog
   ${If} $KassePwDialog == error
     Abort
   ${EndIf}
-  ${NSD_CreateLabel} 0 0 100% 30u "Bitte geben Sie das Zugangspasswort ein. Ohne gültiges Passwort wird die Kasse nicht installiert und lässt sich nicht nutzen."
+  ${NSD_CreateLabel} 0 0 100% 12u "Passwort:"
   Pop $0
-  ${NSD_CreateGroupBox} 0 36u 100% 62u "Zugangspasswort"
-  Pop $0
-  ${NSD_CreateLabel} 10u 52u 60u 12u "Passwort:"
-  Pop $0
-  ${NSD_CreatePassword} 72u 50u 70% 14u ""
+  ${NSD_CreatePassword} 0 14u 70% 14u ""
   Pop $KassePwField
-  ${NSD_CreateLabel} 72u 70u 70% 22u ""
+  ${NSD_CreateLabel} 0 34u 100% 24u ""
   Pop $KassePwError
   SetCtlColors $KassePwError 0xC81E1E transparent
-  ${NSD_CreateLabel} 0 106u 100% 30u "Groß- und Kleinschreibung beachten. Die Freischaltung gilt für dieses Windows-Benutzerkonto; die Kasse fragt dann beim Start nicht erneut."
-  Pop $0
-  SetCtlColors $0 0x6B7280 transparent
   ${NSD_SetFocus} $KassePwField
   nsDialogs::Show
 FunctionEnd
@@ -356,7 +341,7 @@ Function KassePageLeavePasswort
     ${NSD_SetText} $KassePwError "Bitte das Passwort eingeben."
     Abort
   ${EndIf}
-  ${NSD_SetText} $KassePwError "Passwort wird geprüft …"
+  ${NSD_SetText} $KassePwError "Wird geprüft …"
   ; Passwort nur als Umgebungsvariable an PowerShell geben (nicht in der Befehlszeile)
   System::Call 'kernel32::SetEnvironmentVariableW(w "TESTKASSE_PW", w r0) i'
   nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ${KASSE_PS}'
@@ -365,7 +350,7 @@ Function KassePageLeavePasswort
   System::Call 'kernel32::SetEnvironmentVariableW(w "TESTKASSE_PW", p 0) i'
   StrCpy $0 ""
   ${If} $1 != 0
-    ${NSD_SetText} $KassePwError "Das Passwort konnte nicht geprüft werden (Windows PowerShell fehlt oder ist gesperrt)."
+    ${NSD_SetText} $KassePwError "Passwort konnte nicht geprüft werden (PowerShell fehlt)."
     Abort
   ${EndIf}
   StrCpy $2 $2 64
@@ -374,7 +359,7 @@ Function KassePageLeavePasswort
     ${NSD_SetText} $KassePwError ""
   ${Else}
     ${NSD_SetText} $KassePwField ""
-    ${NSD_SetText} $KassePwError "Das Passwort ist falsch. Bitte erneut versuchen."
+    ${NSD_SetText} $KassePwError "Falsches Passwort."
     ${NSD_SetFocus} $KassePwField
     Abort
   ${EndIf}

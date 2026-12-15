@@ -138,7 +138,7 @@ Die Kasse gibt es auch als eigenes Windows-Programm. Es arbeitet mit einer eigen
 - **Augenbrauen-Kasse (eigene Kasse für Beauty-Services):** Unten links in der Fußleiste zwischen **Verkauf** und **Augenbrauen** wechseln. In der Augenbrauen-Kasse wird nichts gescannt; es gibt **einen Button „Augenbrauen“** mit frei eingegebenem Preis, immer **19 % MwSt**: Preis über den Nummernblock eintippen (`700` = 7,00 €, `500` = 5,00 €) und auf **Augenbrauen** tippen. Jede Buchung wird eine eigene Zeile auf dem Bon. Bezahlt wird wie gewohnt bar, mit Karte oder gemischt. Es kommt ein **kompakter Service-Bon** mit dem Namen der Kasse und dem Hinweis „Bitte diesen Bon beim Personal einlösen.“ (Layout unter *Einstellungen → Augenbrauen-Bon*).
   - **Gemeinsamer Nummernkreis:** Verkauf und Augenbrauen zählen ihre Bons zusammen lückenlos weiter (1, 2, 3, …). In der Bonhistorie werden die Augenbrauen-Bons getrennt angezeigt (Reiter *Verkauf*, *Augenbrauen*, *Alle Kassen*). Wird ein Bon gelöscht (nur Testdaten), rücken alle folgenden Bons beider Bereiche nach.
   - **Bargeld:** Beide Bereiche nutzen dieselbe Schublade; Kassenbuch, Kassensturz und Soll-Bestand gelten für beide zusammen.
-- **Bonhistorie:** Zeigt ohne gewähltes Datum nur die Bons seit dem letzten Z-Bericht; ältere Bons erscheinen, wenn bei „Von“/„Bis“ ein Tag gewählt wird (oder „Heute“). Ein Klick auf einen Bon zeigt seine **Positionen** (lückenlos nummeriert). Löschen ist versteckt: Auf der **Startseite ganz unten links** liegt ein unauffälliger Schlüssel-Knopf. Nach Eingabe des Zugangspassworts ist der **Löschmodus** an (roter Knopf „Löschmodus an“), ein weiterer Klick schaltet ihn aus; beim Sperren geht er von selbst aus. Nur im Löschmodus lassen sich einzelne Positionen ohne Rückfrage löschen: Die übrigen rücken auf, Summe, Zahlung und betroffene Z-Berichte werden neu berechnet; wird die letzte Position gelöscht, verschwindet der ganze Bon. Auch ein ganzer Bon wird ohne Rückfrage gelöscht, die folgenden Bons rücken nach, damit die Nummern lückenlos bleiben (nur für Testdaten – echte Verkäufe stornieren). Filter nach Kasse, Zeitraum, Kassierer, Zahlart, Art und Status, Suche nach Bon-Nr., EAN oder Artikel, Detailansicht mit Druck, **Storno** (ganzer Bon) und **Retoure** (einzelne Mengen), Export als CSV.
+- **Bonhistorie:** Zeigt ohne gewähltes Datum nur die Bons seit dem letzten Z-Bericht; ältere Bons erscheinen, wenn bei „Von“/„Bis“ ein Tag gewählt wird (oder „Heute“). Ein Klick auf einen Bon zeigt seine **Positionen** (lückenlos nummeriert). Löschen ist versteckt: Auf der **Startseite ganz unten links** (erst nach dem Herunterscrollen sichtbar) liegt ein kleines graues Feder-Symbol ohne Text. Nach Eingabe des Zugangspassworts ist der **Löschmodus** an (das Symbol wird etwas dunkler), ein weiterer Klick schaltet ihn aus; beim Sperren geht er von selbst aus. Nur im Löschmodus lassen sich einzelne Positionen ohne Rückfrage löschen: Die übrigen rücken auf, Summe, Zahlung und betroffene Z-Berichte werden neu berechnet; wird die letzte Position gelöscht, verschwindet der ganze Bon. Auch ein ganzer Bon wird ohne Rückfrage gelöscht, die folgenden Bons rücken nach, damit die Nummern lückenlos bleiben (nur für Testdaten – echte Verkäufe stornieren). Filter nach Kasse, Zeitraum, Kassierer, Zahlart, Art und Status, Suche nach Bon-Nr., EAN oder Artikel, Detailansicht mit Druck, **Storno** (ganzer Bon) und **Retoure** (einzelne Mengen), Export als CSV.
 - **Berichte:** Ein gemeinsamer Z-Bericht für den ganzen Standort (Verkauf und Augenbrauen zusammen, mit „Umsatz je Kasse“). X-Bericht, Kassensturz mit Zählprotokoll (Scheine und Münzen), Z-Bericht mit Kassenbestand (Soll, gezählt, Differenz), Stornos und Rabatten, Liste aller Z-Berichte, CSV-Export. Nach dem Z-Bericht (und ggf. der Frage nach dem Anfangsbestand) wird die Kasse **sofort gesperrt**; weiter geht es nur mit PIN. Am Sperrbildschirm gibt es **„PC neu starten“** und **„PC herunterfahren“** (mit Rückfrage). Top-Artikel, Umsatz je Kassierer und der Ersteller stehen nicht auf dem Z-Bericht (die Auswertung je Artikel und Kassierer gibt es unter *Statistik*).
 - **Kassenbuch:** Anfangsbestand, Einlagen und Entnahmen mit Grund, Soll-Bestand und Zwischenzählung.
 - **Statistik:** Umsatz, Bons, Ø Bon, Artikel, Stornos; Umsatz je Stunde bzw. Tag als Diagramm oder Tabelle; Top-10-Artikel, Zahlarten, Kassierer, MwSt; Zeiträume von heute bis eigener Zeitraum.
@@ -163,16 +163,24 @@ Die Kasse gibt es auch als eigenes Windows-Programm. Es arbeitet mit einer eigen
 
 Die Datei herunterladen und starten. Erscheint im Browser eine Warnung zum Download, „Beibehalten“ wählen.
 
-**Installation (eigener Installer mit Freischaltung):**
+**Installation (eigener Installer mit Passwort):**
 
-1. *Willkommen* mit Seitenbild im Kassen-Design und Überblick.
-2. *Freischaltung:* Ohne das **Zugangspasswort** geht es nicht weiter. Im Code steht nur ein Prüfwert (SHA-256, 20 000-mal wiederholt, siehe `kasse-app/src/lib/zugang.ts`), nie das Passwort selbst. Geprüft wird über Windows PowerShell.
-3. *Nutzungshinweise* (`kasse-app/src-tauri/nsis/nutzungshinweise.txt`), Speicherort, Installation.
-4. *Fertig:* „Kasse jetzt starten“ und Desktop-Verknüpfung.
+1. *Kasse installieren* – schlichtes Seitenbild mit Logo.
+2. *Passwort:* Ohne das **Zugangspasswort** geht es nicht weiter. Im Code steht nur ein Prüfwert (SHA-256, 20 000-mal wiederholt, siehe `kasse-app/src/lib/zugang.ts`), nie das Passwort selbst. Geprüft wird über Windows PowerShell.
+3. Speicherort, Installation, *Fertig* mit „Kasse starten“.
 
 Nach der Installation startet die Kasse **bei jedem Einschalten des PCs automatisch** (Eintrag „Testkasse“ unter `HKCU\…\Run`) und läuft mit **hoher Priorität**. Ausschalten unter *Einstellungen → Kasse & Zahlung → Mit Windows starten*; ein Update schaltet ihn dann nicht wieder ein.
 
 Wurde die Kasse ohne Passwortseite installiert (z. B. über ein Update von 0.11 oder älter), fragt sie **beim ersten Start einmal** nach dem Zugangspasswort. Die Freischaltung gilt danach dauerhaft für dieses Windows-Benutzerkonto (Datei `freischaltung` im Datenordner).
+
+**Automatische Sicherung nach jedem Z-Bericht:** Im Programmordner der Kasse (bei der normalen Installation `%LOCALAPPDATA%\Testkasse\Datensicherung`) legt die Kasse nach jedem Z-Bericht ab:
+
+- `Datenbank\Kasse_Z-0007_<Datum>.sqlite` – komplette Datenbank (alle Verkäufe, Z-Berichte, Kassenbuch, Benutzer, Artikel, Einstellungen)
+- `Datenbank\Kasse_Z-0007_<Datum>.json` – dieselben Daten zum Einspielen unter *Einstellungen → Daten & Sicherung → Sicherung einspielen*
+- `Z-Berichte\Z-Bericht-0007_<Datum>.html` – jeder Z-Bericht zum Ansehen und Drucken
+- `Z-Berichte.csv` und `Bons.csv` – Übersicht aller Z-Berichte und aller Bons (mit Artikeln)
+
+Der Ordner bleibt bei Updates und beim Deinstallieren erhalten. Den Pfad und „Jetzt sichern“ gibt es unter *Einstellungen → Daten & Sicherung*. Gegen einen PC-Defekt hilft nur eine Kopie woanders: den Ordner ab und zu auf einen USB-Stick kopieren.
 
 Die Installer-Vorlage liegt in `kasse-app/src-tauri/nsis/installer.nsi` (Tauri-Vorlage aus tauri-cli 2.13.0 mit markierten Ergänzungen „KASSE:“) zusammen mit Seitenbild und Kopfbild. Wird Tauri aktualisiert, die Vorlage mit der neuen Tauri-Version abgleichen.
 

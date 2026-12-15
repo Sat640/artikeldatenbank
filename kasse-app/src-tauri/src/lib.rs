@@ -11,6 +11,7 @@ use serde_json::{Map, Value};
 use std::sync::Mutex;
 use tauri::Manager;
 
+mod datensicherung;
 mod printer;
 mod system;
 mod updater;
@@ -181,7 +182,7 @@ pub fn run() {
             app.manage(Db(Mutex::new(conn)));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![db_select, db_batch, write_text_file, read_text_file, save_backup, printer::list_printers, printer::print_raw, updater::update_check, updater::update_install, system::system_power, windows_start::activation_read, windows_start::activation_write, windows_start::autostart_get, windows_start::autostart_set])
+        .invoke_handler(tauri::generate_handler![db_select, db_batch, write_text_file, read_text_file, save_backup, printer::list_printers, printer::print_raw, updater::update_check, updater::update_install, system::system_power, windows_start::activation_read, windows_start::activation_write, windows_start::autostart_get, windows_start::autostart_set, datensicherung::backup_dir, datensicherung::backup_existing, datensicherung::backup_write])
         .run(tauri::generate_context!())
         .expect("Testkasse konnte nicht gestartet werden");
 }
